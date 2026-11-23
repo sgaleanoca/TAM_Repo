@@ -1,3 +1,5 @@
-cd /home/zerendor/Documents/TAM/Actividades/task_MNIST
+cd /home/zerendor/Documents/TAM_Repo/Actividades/task_MNIST
 
-.venv/bin/streamlit run app.py
+.venv/bin/python -m src.train_cnn --epochs 30
+
+.venv/bin/python -m streamlit run app.py

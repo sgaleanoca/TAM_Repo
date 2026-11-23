@@ -1,110 +1,167 @@
-# Proyecto TAM: Reconocimiento de Números Manuscritos del 0 al 99
+# Proyecto TAM: Reconocimiento de Números Manuscritos del 0 al 99 (MLP y CNN)
 
-Aplicación local en Python y Streamlit que reutiliza el modelo de clasificación de dígitos desarrollado en `Clase_05_11_26_TAM.ipynb` (TensorFlow/Keras sobre MNIST) e incorpora un pipeline de visión por computador para segmentar, adaptar y reconocer números manuscritos completos entre **0 y 99**.
+## 1. Descripción del proyecto
 
----
+Este proyecto académico de **Teoría de Aprendizaje de Máquina (TAM)** implementa una aplicación interactiva en Python y **Streamlit** para el reconocimiento de números manuscritos entre **0 y 99** utilizando redes neuronales entrenadas sobre el conjunto de datos **MNIST** (TensorFlow / Keras).
 
-## 1. Auditoría Técnica del Cuaderno Original (`Clase_05_11_26_TAM.ipynb`)
+La aplicación integra y compara dos enfoques desarrollados en clase:
+1. **Red Neuronal Densa (Perceptrón Multicapa — MLP)**, implementada a partir del cuaderno `Clase_05_11_26_TAM.ipynb`.
+2. **Red Neuronal Convolucional (CNN)**, implementada a partir del cuaderno actualizado `scratchpad_General.ipynb`.
 
-### 1.1 Arquitectura Identificada
-El modelo original utiliza la **Functional API** de Keras y corresponde a un Perceptrón Multicapa (MLP) totalmente conectado:
-- **Capa de entrada (`InputLayer`)**: Vector plano de `784` características ($28 \times 28$ píxeles) — `0` parámetros.
-- **Primera capa oculta (`Dense`)**: `64` neuronas con activación `ReLU` — $784 \times 64 + 64 = 50,240$ parámetros.
-- **Segunda capa oculta (`Dense`)**: `64` neuronas con activación `ReLU` — $64 \times 64 + 64 = 4,160$ parámetros.
-- **Capa de salida (`Dense`)**: `10` neuronas con activación `Softmax` (clases `0` a `9`) — $64 \times 10 + 10 = 650$ parámetros.
-- **Total de parámetros entrenables**: **55,050 parámetros**.
-
-### 1.2 Funcionamiento del Entrenamiento
-- **Optimizador**: `adam`.
-- **Función de pérdida**: `sparse_categorical_crossentropy` (las etiquetas `y_train` son enteros del `0` al `9`).
-- **Métrica**: `accuracy`.
-- **Hiperparámetros de ajuste**: `epochs=30`, `batch_size=32`.
-- **Observación de auditoría**: El cuaderno original no contenía una instrucción `Model.save(...)` ni evaluación sobre `x_test`. Por ello, en el módulo `src/model_manager.py` se ejecutó el entrenamiento fiel de 30 épocas conservando intacta la arquitectura, alcanzando **`97.71%` de exactitud en entrenamiento** y **`95.66%` en prueba (`x_test`)**, persistiendo el modelo en `models/mnist_mlp.keras`.
-
-### 1.3 Preprocesamiento Original (Hallazgo Crítico)
-En la celda 4 del cuaderno original únicamente se aplica:
-```python
-x_train = x_train.reshape(x_train.shape[0], 28*28)
-x_test = x_test.reshape(x_test.shape[0], 28*28)
-```
-1. **Sin normalización al rango `[0, 1]`**: Los tensores conservan sus valores enteros originales en el rango **`[0, 255]`** (sin dividir entre `255.0`).
-2. **Polaridad tonal de MNIST**: Fondo negro (`0`) y trazos del dígito blancos/claros (`> 0` hasta `255`).
-3. **Geometría canónica de MNIST**: Cada dígito individual está inscrito proporcionalmente en una caja de $20 \times 20$ píxeles y centrado mediante su **centro de masa** dentro del lienzo de $28 \times 28$ píxeles (margen de 4 píxeles por lado).
-
-### 1.4 Capacidades y Limitaciones del Modelo
-- **Capacidades**: Clasifica con alta velocidad y buena exactitud (`95.66%` en test) dígitos aislados del `0` al `9` que respeten estrictamente la distribución geométrica y radiométrica de MNIST.
-- **Limitaciones**:
-  1. **Salida restringida a 10 clases (`0–9`)**: No puede clasificar directamente un número de dos cifras (ej. `47`) en una sola pasada sin antes segmentar los dígitos.
-  2. **Ausencia de invarianza espacial (MLP vs. CNN)**: Al aplanar la imagen a un vector de `784` elementos en lugar de usar capas convolucionales (`Conv2D`), el peso de cada neurona está atado a una coordenada fija $(x, y)$. Si un dígito está descentrado o tiene una escala distinta, las activaciones fallan.
-  3. **Sobreconfianza Softmax en entradas en `[0, 255]`**: Al multiplicar entradas de magnitud `255` por capas `ReLU`, los *logits* previos a la capa `Softmax` alcanzan valores grandes. Esto provoca que la distribución `Softmax` asigne probabilidades cercanas al `99%–100%` incluso a recortes ruidosos o fuera de distribución (*Out-of-Distribution*).
+Ambos modelos clasifican dígitos individuales (10 clases, del `0` al `9`) y se apoyan en un pipeline compartido de visión por computador y segmentación espacial para detectar, ordenar de izquierda a derecha y reconstruir números completos de una o dos cifras (**0 a 99**). Además, el módulo convolucional incorpora herramientas de interpretabilidad para inspeccionar mapas de activación (*Feature Maps*) y los filtros aprendidos por la red.
 
 ---
 
-## 2. Estrategia Implementada para Reconocer Números del 0 al 99
+## 2. Funcionalidades
 
-Para reconocer números de una o dos cifras reutilizando el modelo original sin alterar su arquitectura:
+La interfaz gráfica en Streamlit (`app.py`) se organiza en dos pestañas independientes con las siguientes capacidades:
 
-1. **Preprocesamiento Global (`src/preprocessing.py`)**:
-   - Validación de dimensiones, composición de canales transparentes (`RGBA` sobre blanco) y conversión a escala de grises.
-   - Detección automática de polaridad midiendo la intensidad mediana de los bordes: si el fondo es claro (papel blanco o gris), se invierte automáticamente para obtener fondo negro (`0`) y trazo blanco (`[0, 255]`).
-   - Corrección morfológica de iluminación de fondo (*Top-Hat*) y umbralización de Otsu con filtro de apertura para obtener una máscara binaria limpia.
-2. **Segmentación Espacial de Dígitos (`src/segmentation.py`)**:
-   - Extracción de componentes conexos (`cv2.connectedComponentsWithStats`) y descarte de ruido menor.
-   - **Fusión horizontal**: Si un dígito fue escrito en dos trazos desconectados verticalmente (por ejemplo, la barra superior del `5` o un `4`), sus cajas se fusionan cuando el solapamiento horizontal supera el `42%`.
-   - **Separación por perfil de proyección vertical**: Si dos dígitos están en contacto ligero formando un único componente ancho ($w/h \ge 1.18$), se analiza el histograma de suma vertical de píxeles buscando el valle mínimo central para dividirlos limpiamente.
-   - **Ordenamiento y validación**: Las regiones se ordenan de izquierda a derecha (Decenas $\rightarrow$ Unidades) y se valida que existan **1 o 2 dígitos**.
-3. **Adaptación al Estándar MNIST (`format_digit_for_mnist`)**:
-   - Regulación morfológica del grosor del trazo (engrosando trazos ultra-finos de alta resolución o erosionando suavemente trazos saturados).
-   - Redimensionamiento proporcional a caja de $20 \times 20$ píxeles, centrado por **centro de masa** en lienzo de $28 \times 28$ píxeles, reescalado al rango **`[0, 255]`** y aplanado a `(1, 784)`.
-4. **Inferencia y Reconstrucción (`src/inference.py`)**:
-   - Predicción independiente de cada dígito con `models/mnist_mlp.keras` y reconstrucción posicional:
-     $$\text{Número} = \sum_{i=0}^{n-1} d_i \cdot 10^{n - 1 - i} \in [0, 99]$$
+- **Clasificación MLP de 0 a 99 (`Red Densa Original (0 al 99)`)**:
+  - Preprocesamiento automático de polaridad (adaptación a fondo negro `0` y trazo claro `[0, 255]`), eliminación morfológica de fondo (*Top-Hat*), umbralización de Otsu y segmentación espacial de 1 o 2 dígitos.
+  - Inferencia por dígito con el modelo denso `models/mnist_mlp.keras` en el rango original `[0, 255]` y reconstrucción posicional (decenas y unidades).
+- **Clasificación CNN de 0 a 99 mediante segmentación (`Red Convolucional (CNN)`)**:
+  - Reutilización del pipeline de segmentación espacial para separar 1 o 2 dígitos manuscritos, normalizando cada recorte de $28 \times 28$ píxeles al rango **`[0, 1]`** con forma `(28, 28, 1)`.
+  - Clasificación independiente de cada segmento con `models/mnist_cnn.keras` y combinación ordenada del número entre `0` y `99` (incluyendo manejo explícito de ceros iniciales como `"07"` $\rightarrow$ valor `7`).
+- **Reconocimiento individual de dígitos del 0 al 9**:
+  - Tanto en imágenes manuscritas de un solo dígito como mediante un selector interactivo del conjunto de prueba oficial de **MNIST** en la pestaña CNN.
+- **Carga de imágenes propias y galería de prueba**:
+  - Soporte para subir archivos locales (`PNG`, `JPG`, `JPEG`, `BMP`, `WebP`) o seleccionar muestras de la galería de imágenes manuscritas generadas en `tests/sample_images/`.
+- **Visualización de predicciones y probabilidades**:
+  - Desglose visual de la imagen original, cajas delimitadoras ordenadas (`D1`, `D2`), recortes normalizados a $28 \times 28$ y gráficas de barras con la distribución de probabilidades **Softmax** de las 10 clases para cada dígito.
+- **Visualización de Feature Maps (`Convolucion_1` y `Convolucion_2`)**:
+  - Extracción de salidas intermedias mediante `tf.keras.Model` sobre el dígito individual seleccionado (permitiendo elegir cuál de los dos dígitos segmentados analizar) y representación de los primeros **16 mapas de características** en una cuadrícula $4 \times 4$.
+- **Visualización de filtros convolucionales aprendidos**:
+  - Inspección interactiva de los 32 kernels de $3 \times 3$ aprendidos en la capa `Convolucion_1` (`get_weights()[0]` con forma `(3, 3, 1, 32)`), mostrando tanto el mapa de calor en escala de grises como su matriz numérica exacta.
 
 ---
 
-## 3. Estructura Modular del Proyecto
+## 3. Arquitecturas
+
+Ambos modelos están construidos con la **Functional API** de Keras en `src/model_manager.py` y cuentan únicamente con **10 neuronas de salida (`0` al `9`)**. Ninguno de los dos es un clasificador directo de 100 clases; el reconocimiento de números de dos cifras (`0` a `99`) se logra segmentando la imagen en dígitos individuales, clasificando cada uno por separado y combinando sus predicciones posicionalmente:
+
+$$\text{Número} = \sum_{i=0}^{n-1} d_i \cdot 10^{n - 1 - i} \in [0, 99], \quad n \in \{1, 2\}$$
+
+### 3.1 Red Neuronal Densa (MLP — `Clase_05_11_26_TAM.ipynb`)
+Opera sobre vectores aplanados con intensidades sin normalizar en **`[0, 255]`**:
+
+| Capa | Tipo | Configuración | Forma de salida | Parámetros |
+| :--- | :--- | :--- | :--- | ---: |
+| Entrada | `InputLayer` | `shape=(784,)` ($28 \times 28$ aplanado) | `(None, 784)` | 0 |
+| Oculta 1 | `Dense` | 64 unidades, activación `ReLU` | `(None, 64)` | 50.240 |
+| Oculta 2 | `Dense` | 64 unidades, activación `ReLU` | `(None, 64)` | 4.160 |
+| Salida | `Dense` | 10 unidades, activación `Softmax` | `(None, 10)` | 650 |
+| **Total** | | **Archivo**: `models/mnist_mlp.keras` | | **55.050** |
+
+### 3.2 Red Neuronal Convolucional (CNN — `scratchpad_General.ipynb`)
+Opera sobre tensores 2D con canal explícito `(28, 28, 1)` e intensidades normalizadas en **`[0, 1]`**:
+
+| Nombre de capa | Tipo | Configuración | Forma de salida | Parámetros |
+| :--- | :--- | :--- | :--- | ---: |
+| `Input` | `InputLayer` | `shape=(28, 28, 1)` | `(None, 28, 28, 1)` | 0 |
+| `Convolucion_1` | `Conv2D` | 32 filtros, kernel $3 \times 3$, `ReLU`, `strides=1`, `padding="same"` | `(None, 28, 28, 32)` | 320 |
+| `Pooling_1` | `MaxPooling2D` | `pool_size=(2, 2)` | `(None, 14, 14, 32)` | 0 |
+| `Convolucion_2` | `Conv2D` | 64 filtros, kernel $3 \times 3$, `ReLU`, `strides=1`, `padding="same"` | `(None, 14, 14, 64)` | 18.496 |
+| `Pooling_2` | `MaxPooling2D` | `pool_size=(2, 2)` | `(None, 7, 7, 64)` | 0 |
+| `Flatten` | `Flatten` | Aplanado de mapas $7 \times 7 \times 64$ | `(None, 3136)` | 0 |
+| `Densa` | `Dense` | 10 unidades, activación `Softmax` | `(None, 10)` | 31.370 |
+| **Total** | | **Archivo**: `models/mnist_cnn.keras` | | **50.186** |
+
+---
+
+## 4. Entrenamiento CNN
+
+El modelo convolucional fue entrenado siguiendo la configuración definida en las celdas 6 a 9 de `scratchpad_General.ipynb` (reproducible mediante `src/train_cnn.py`) y sus métricas quedaron registradas en `models/cnn_training_metrics.json`:
+
+### 4.1 Configuración de entrenamiento
+- **Épocas (`epochs`)**: `30`
+- **Tamaño de lote (`batch_size`)**: `32`
+- **Partición de validación (`validation_split`)**: `0.2` (48.000 imágenes de entrenamiento y 12.000 de validación)
+- **Optimizador**: `Adam`
+- **Función de pérdida**: `sparse_categorical_crossentropy`
+- **Métrica**: `accuracy`
+- **Normalización de entrada**: Píxeles en `float32` escalados a `[0.0, 1.0]` con forma `(28, 28, 1)`
+
+### 4.2 Resultados obtenidos (dígitos MNIST individuales)
+- **Exactitud en entrenamiento (`final_train_accuracy`)**: **99,97 %** (pérdida: `0,0010`)
+- **Exactitud en validación (`final_val_accuracy`)**: **98,91 %** (pérdida: `0,0780`)
+- **Exactitud en prueba (`test_accuracy`)**: **99,05 %** (pérdida: `0,0627`)
+- **Parámetros totales entrenables**: **50.186**
+
+*(En comparación, el modelo MLP original de 55.050 parámetros entrenado durante 30 épocas alcanzó **97,71 %** en entrenamiento y **95,66 %** en prueba).*
+
+> **Notas importantes sobre las métricas**:
+> 1. **Evaluación sobre dígitos individuales**: Las exactitudes reportadas corresponden exclusivamente a la clasificación de dígitos aislados del conjunto MNIST (`0` al `9`), no a la tasa de acierto extremo a extremo sobre imágenes compuestas por números de dos cifras.
+> 2. **Observación sobre posible sobreajuste (*overfitting*)**: Al entrenar durante 30 épocas completas, la exactitud de entrenamiento alcanza prácticamente el 100 % (`99,97 %` con pérdida `0,0010`), mientras que la exactitud en validación (`98,91 %`) y prueba (`99,05 %`) se estabiliza alrededor del 99 % con una pérdida mayor (`~0,06–0,08`). Esta brecha indica un ligero sobreajuste a las muestras de entrenamiento en las últimas épocas, aunque la capacidad de generalización sobre el conjunto de prueba de MNIST se mantiene alta (`99,05 %`).
+
+---
+
+## 5. Estructura del proyecto
 
 ```text
-/home/zerendor/Documents/TAM/gemini/task1/
-├── Clase_05_11_26_TAM.ipynb     # Cuaderno original (intacto, sin modificaciones)
-├── app.py                       # Interfaz gráfica web local en Streamlit
-├── requirements.txt             # Dependencias del proyecto
-├── pytest.ini                   # Configuración de pruebas automatizadas
+task_MNIST/
+├── app.py                            # Aplicación principal en Streamlit (pestañas MLP y CNN)
+├── requirements.txt                  # Dependencias de Python
+├── pytest.ini                        # Configuración de pruebas con pytest
+├── README.md                         # Documentación del proyecto
+├── Clase_05_11_26_TAM.ipynb          # Cuaderno de referencia original (Red Densa MLP)
+├── scratchpad_General.ipynb          # Cuaderno actualizado (CNN, filtros y Feature Maps)
+├── images/                           # Imágenes adicionales de prueba manual
 ├── models/
-│   ├── mnist_mlp.keras          # Modelo original entrenado (30 épocas) y serializado
-│   └── training_metrics.json    # Métricas de entrenamiento y evaluación en MNIST
+│   ├── mnist_mlp.keras               # Modelo MLP entrenado (30 épocas, entrada [0, 255])
+│   ├── training_metrics.json         # Métricas de entrenamiento y prueba del MLP
+│   ├── mnist_cnn.keras               # Modelo CNN entrenado (30 épocas, entrada [0, 1])
+│   └── cnn_training_metrics.json     # Métricas de entrenamiento, validación y prueba de la CNN
 ├── src/
 │   ├── __init__.py
-│   ├── model_manager.py         # Construcción, entrenamiento fiel y carga del modelo .keras
-│   ├── preprocessing.py         # Preprocesamiento radiométrico y adaptación geométrica MNIST
-│   ├── segmentation.py          # Detección, fusión, división por proyección y validación (1-2 dígitos)
-│   └── inference.py             # Inferencia por dígito y reconstrucción posicional (0-99)
+│   ├── model_manager.py              # Definición, carga y persistencia de arquitecturas MLP y CNN
+│   ├── train_cnn.py                  # Script CLI independiente para entrenar la CNN
+│   ├── preprocessing.py              # Preprocesamiento de imagen y adaptación geométrica 28×28
+│   ├── segmentation.py               # Segmentación espacial de 1 o 2 dígitos (0 a 99)
+│   └── inference.py                  # Pipelines de inferencia 0–99 para MLP y CNN
 └── tests/
-    ├── generate_test_images.py  # Generador de imágenes manuscritas propias (externas a MNIST)
-    ├── evaluate_suite.py        # Evaluación sistemática y generación de reporte experimental
-    ├── test_pipeline.py         # Suite de pruebas unitarias e integrales (pytest + Streamlit AppTest)
-    ├── test_results.json        # Resultados estructurados de las pruebas
-    ├── REPORTE_PRUEBAS.md       # Informe detallado de pruebas y análisis de errores
-    └── sample_images/           # 26 imágenes manuscritas de prueba en 7 categorías
+    ├── generate_test_images.py       # Generador de galería de imágenes manuscritas de prueba
+    ├── evaluate_suite.py             # Evaluación experimental del pipeline
+    ├── test_pipeline.py              # Pruebas automatizadas unitarias e integrales
+    ├── test_results.json             # Registro JSON de pruebas
+    ├── REPORTE_PRUEBAS.md            # Reporte técnico de pruebas del pipeline
+    └── sample_images/                # Galería de imágenes manuscritas (1 y 2 dígitos)
 ```
 
 ---
 
-## 4. Ejecución en Lubuntu
+## 6. Instalación y ejecución
 
-El proyecto cuenta con un entorno virtual local en `.venv` (configurado con Python 3.12 para compatibilidad oficial con los binarios de TensorFlow en Lubuntu):
+Instrucciones reproducibles en sistemas **Linux** desde la carpeta raíz del proyecto (`Actividades/task_MNIST`):
 
-### 4.1 Iniciar la Interfaz Gráfica (Streamlit)
+### 6.1 Crear y activar un entorno virtual
 ```bash
-cd /home/zerendor/Documents/TAM/gemini/task1
-.venv/bin/streamlit run app.py
+python3 -m venv .venv
+source .venv/bin/activate
 ```
 
-### 4.2 Ejecutar las Pruebas Automatizadas y Evaluación Experimental
+### 6.2 Instalar dependencias
 ```bash
-# Ejecutar suite unitaria e integral (incluye prueba de interfaz Streamlit)
-.venv/bin/pytest -v
-
-# Regenerar imágenes manuscritas de prueba y reporte experimental
-.venv/bin/python -m tests.evaluate_suite
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
+
+### 6.3 Ejecutar la aplicación en Streamlit
+Los modelos preentrenados (`models/mnist_mlp.keras` y `models/mnist_cnn.keras`) ya se incluyen listos para inferencia:
+```bash
+python -m streamlit run app.py
+```
+
+### 6.4 Entrenar opcionalmente el modelo CNN
+Si se desea reentrenar la red convolucional desde cero (30 épocas por defecto o un número menor para pruebas rápidas):
+```bash
+python -m src.train_cnn --epochs 30
+```
+
+---
+
+## 7. Limitaciones
+
+- **Clasificación nativa de dígitos individuales**: Tanto el MLP como la CNN tienen una capa de salida de 10 clases (`0` a `9`), por lo que solo clasifican un dígito a la vez en un lienzo de $28 \times 28$ píxeles.
+- **Dependencia de la etapa de segmentación para el rango 0–99**: El reconocimiento correcto de números de dos cifras depende directamente de que `src/segmentation.py` logre aislar cada dígito de izquierda a derecha. Si dos dígitos manuscritos están excesivamente superpuestos, o si la imagen contiene ruido fuerte o más de dos componentes principales, la segmentación puede fallar o ser rechazada.
+- **Diferencia de dominio frente a imágenes propias**: El `99,05 %` de exactitud de la CNN (y `95,66 %` del MLP) se mide sobre la partición de prueba estándar de MNIST. En fotografías o trazos propios con caligrafía atípica, iluminación muy irregular o grosores extremos, el desempeño real puede ser menor.
+- **Feature Maps por dígito individual**: Dado que la entrada de la CNN es de forma `(1, 28, 28, 1)`, los mapas de activación de `Convolucion_1` y `Convolucion_2` se calculan y visualizan sobre el **dígito segmentado seleccionado** (`Dígito 1` o `Dígito 2`), nunca sobre la imagen completa de dos cifras sin segmentar.

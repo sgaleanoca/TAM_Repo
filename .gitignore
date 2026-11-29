@@ -25,3 +25,8 @@ __pycache__/
 
 # Caché documental de CircuitAI
 Actividades/CircuitAI/.rag_cache/
+
+# Sigil Guard
+Proyecto_Final/.venv/
+Proyecto_Final/datasets/raw/
+

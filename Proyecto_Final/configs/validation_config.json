@@ -1,0 +1,25 @@
+
+{
+    "version": "1.0",
+    "model": "sigil_cnn_baseline.pth",
+    "architecture": "SigilCNN_v1",
+    "checkpoint_epoch": 7,
+    "min_confidence": 0.80,
+    "min_margin": 0.50,
+    "max_line_slope": 0.35,
+    "min_arm_slope": 0.25,
+    "foreground_threshold": 0.10,
+    "content_size": 28,
+    "vertex_search": {
+        "min_position": 0.15,
+        "max_position": 0.85,
+        "candidates": 25,
+        "min_arm_ratio": 0.10
+    },
+    "error_thresholds": {
+        "horizontal": 0.04,
+        "vertical": 0.05,
+        "wedge": 0.18,
+        "vee": 0.20
+    }
+}

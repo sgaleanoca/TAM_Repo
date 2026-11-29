@@ -1,0 +1,71 @@
+{
+    "record": {
+        "sample_id": "0018",
+        "participant_id": "P002",
+        "trial_index": 18,
+        "expected_class": "vee",
+        "expected_valid": true,
+        "raw_path": "raw/0018.png",
+        "processed_path": "processed/0018.npy",
+        "predicted_class_id": 3,
+        "predicted_class": "vee",
+        "confidence": 0.9897122383117676,
+        "margin": 0.9796400861814618,
+        "geometry_error": 0.23720299931611896,
+        "geometry_threshold": 0.2,
+        "accepted": false,
+        "final_class": null,
+        "reason": "Error geometrico elevado",
+        "latency_ms": 29.151810000257683,
+        "drawing_time_ms": 177.34346900033415,
+        "status": "ok",
+        "prob_horizontal": 9.300813452739476e-10,
+        "prob_vertical": 0.010072152130305767,
+        "prob_wedge": 0.00021560104505624622,
+        "prob_vee": 0.9897122383117676
+    },
+    "timestamp": "2026-11-29T13:15:31.472676+00:00",
+    "prediction": {
+        "class_id": 3,
+        "class_name": "vee",
+        "confidence": 0.9897122383117676,
+        "second_class_id": 1,
+        "second_class_name": "vertical",
+        "second_confidence": 0.010072152130305767,
+        "margin": 0.9796400861814618,
+        "logits": [
+            -7.47234582901001,
+            8.725422859191895,
+            4.881322860717773,
+            13.31306266784668
+        ],
+        "probabilities": [
+            9.300813452739476e-10,
+            0.010072152130305767,
+            0.00021560104505624622,
+            0.9897122383117676
+        ]
+    },
+    "decision": {
+        "accepted": false,
+        "reason": "Error geometrico elevado",
+        "class_name": null,
+        "candidate_class": "vee",
+        "geometry": {
+            "vertice_x": 14.712499999999999,
+            "vertice_y": 15.476520552294826,
+            "pendiente_izquierda": 0.056109977833850355,
+            "pendiente_derecha": -0.05008024651527876,
+            "proporcion_izquierda": 0.4675324675324675,
+            "proporcion_derecha": 0.5324675324675324,
+            "rmse": 6.641683980851331,
+            "error_normalizado": 0.23720299931611896
+        }
+    },
+    "points": [
+        [
+            85,
+            110
+        ]
+    ]
+}

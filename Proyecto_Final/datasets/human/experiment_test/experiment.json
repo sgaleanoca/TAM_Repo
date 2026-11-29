@@ -1,0 +1,65 @@
+{
+    "created_at": "2026-11-29T12:54:51.856871+00:00",
+    "configuration": {
+        "experiment_version": "1.0",
+        "class_names": [
+            "horizontal",
+            "vertical",
+            "wedge",
+            "vee"
+        ],
+        "protocol_counts": {
+            "horizontal": 5,
+            "vertical": 5,
+            "wedge": 5,
+            "vee": 5,
+            "circle": 4,
+            "square": 4,
+            "triangle": 4,
+            "diagonal": 4,
+            "scribble": 4
+        },
+        "samples_per_participant": 40,
+        "canvas_width": 400,
+        "canvas_height": 400,
+        "brush_size": 8,
+        "single_stroke": true,
+        "feedback_enabled": false,
+        "model": "sigil_cnn_baseline.pth",
+        "checkpoint_epoch": 7,
+        "model_sha256": "3ef0e89e47439a5df7f0c1411dcdb432960b0fb93357374d184bf6904397f030",
+        "config_sha256": "e6353fc7e41c763ab06473d8759c8ee8c1a866f741b98f57c39709f4582c32e4",
+        "module_hashes": {
+            "capture.py": "42ecc63bf61e8eb34fc2cb6cff0b7709ec939489e9c218fdd5dfd8af91014db1",
+            "preprocessing.py": "0fa556730b048fecd4c8a122f599d9fd88f787ccae82b29226e97f89a0331d11",
+            "model.py": "a1b2c5be4055c80ac3ec65ada5d40f512c0ff53c8193c3cb2411e56209bc0d03",
+            "inference.py": "fb1bc13fc4459ba315b47dfb09c3adebc7365974f4b507a4fa8e5e5404077703",
+            "validation.py": "9613c801070893d693fba74fed5c16be4985d2dfcef98f720cbb013eece1016d",
+            "collection.py": "316f65a01ad49af28e3a03cf08571247f1ec4e483e0aa8f8c15a2cfe05ee33f7"
+        },
+        "validation_config": {
+            "version": "1.0",
+            "model": "sigil_cnn_baseline.pth",
+            "architecture": "SigilCNN_v1",
+            "checkpoint_epoch": 7,
+            "min_confidence": 0.8,
+            "min_margin": 0.5,
+            "max_line_slope": 0.35,
+            "min_arm_slope": 0.25,
+            "foreground_threshold": 0.1,
+            "content_size": 28,
+            "vertex_search": {
+                "min_position": 0.15,
+                "max_position": 0.85,
+                "candidates": 25,
+                "min_arm_ratio": 0.1
+            },
+            "error_thresholds": {
+                "horizontal": 0.04,
+                "vertical": 0.05,
+                "wedge": 0.18,
+                "vee": 0.2
+            }
+        }
+    }
+}

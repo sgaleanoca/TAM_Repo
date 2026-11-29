@@ -89,6 +89,7 @@ class Game:
 
     def restart(self):
         self.audio.stop()
+        self.audio.sync_music(False)
         self.lives = cfg.INITIAL_LIVES
         self.score = cfg.INITIAL_SCORE
         self.level = cfg.INITIAL_LEVEL
@@ -129,6 +130,8 @@ class Game:
                     self.metrics.toggle(self.assistance)
                 elif event.key == pygame.K_m:
                     self.audio.toggle()
+                elif event.key == pygame.K_n:
+                    self.audio.toggle_music()
                 elif event.key == pygame.K_c:
                     self.cancel_stroke()
                     self.feedback = None
@@ -784,9 +787,11 @@ class Game:
                 if not was_paused and not self.paused and self.lives > 0:
                     self.metrics.tick(dt)
                     self.update_enemies(dt)
+                self.audio.sync_music(self.lives > 0, self.paused)
                 self.render()
 
         finally:
 
             self.metrics.finish("exit", self.score, self.level, self.lives)
+            self.audio.sync_music(False)
             pygame.quit()

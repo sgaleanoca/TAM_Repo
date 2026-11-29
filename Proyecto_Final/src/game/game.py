@@ -1,5 +1,6 @@
 
 import math
+import random
 
 import pygame
 
@@ -7,10 +8,13 @@ from . import settings as cfg
 from .assets import AssetManager
 from .recognition import GameRecognition
 from .spells import authorize_spell
-from .enemies import EnemySystem
+from .enemies import EnemySystem, HIT_FLASH_DURATION
 from .assistant import ContextAssistant, Advice
 from .audio import GameAudio
 from .metrics import MatchMetrics
+from .core import ArcaneCore, draw_arcane_core
+from .menus import Menus
+from .tutorial import Tutorial
 
 
 class Game:
@@ -60,8 +64,10 @@ class Game:
         self.feedback_started = 0.0
         self.assistant_message = "Dibuja una runa"
         self.last_result = None
+        self.match_seed = None
         self.reset_enemies()
-        self.metrics = MatchMetrics(cfg.ROOT / "datasets" / "matches", self.assistance)
+        self.metrics = None
+        self.scene = "menu"
 
         # Tipografia
         self.font = pygame.font.SysFont(
@@ -76,20 +82,28 @@ class Game:
             "monospace", 17
         )
 
+        self.menus = Menus(self)
+        self.tutorial = None
+
     # ==============================================
     # 1. EVENTOS
     # ==============================================
 
     def reset_enemies(self):
+        self.core = ArcaneCore()
         self.enemies = EnemySystem(cfg.WIDTH, cfg.PLAY_TOP, cfg.FLOOR_Y,
-                                   (cfg.PLAYER_X, cfg.PLAYER_Y))
+                                   (cfg.PLAYER_X, cfg.PLAYER_Y),
+                                   rng=random.Random(self.match_seed))
         self.hurt_until = 0.0
+        self.defeat_age = 0.0
         self.coach = ContextAssistant()
         self.advice = Advice("")
 
     def restart(self):
+        self.finish_match("restart")
+        self.scene = "play"
+        self.visual_time = 0.0
         self.audio.stop()
-        self.audio.sync_music(False)
         self.lives = cfg.INITIAL_LIVES
         self.score = cfg.INITIAL_SCORE
         self.level = cfg.INITIAL_LEVEL
@@ -97,8 +111,44 @@ class Game:
         self.cancel_stroke()
         self.feedback = self.spell = self.last_result = None
         self.assistant_message = "Dibuja una runa"
+        self.match_seed = (random.SystemRandom().getrandbits(32)
+                           if cfg.MATCH_SEED is None else int(cfg.MATCH_SEED))
         self.reset_enemies()
-        self.metrics = MatchMetrics(cfg.ROOT / "datasets" / "matches", self.assistance)
+        self.metrics = MatchMetrics(cfg.ROOT / "datasets" / "matches", self.assistance,
+                                    seed=self.match_seed)
+
+    def finish_match(self, reason):
+        if self.metrics is not None:
+            self.metrics.finish(reason, self.score, self.level, self.lives)
+
+    def return_menu(self):
+        self.finish_match("abandoned")
+        self.metrics = None
+        self.scene = "menu"
+        self.paused = False
+        self.cancel_stroke()
+        self.audio.stop()
+
+    def menu_action(self, action):
+        if action == "play":
+            self.restart()
+        elif action == "menu":
+            self.return_menu()
+        elif action == "resume":
+            self.paused = False
+        elif action == "assist":
+            self.assistance = not self.assistance
+        elif action == "sfx":
+            self.audio.toggle()
+        elif action == "music":
+            self.audio.toggle_music()
+        elif action == "exit":
+            self.running = False
+        elif action == "tutorial":
+            self.tutorial = Tutorial(self)
+            self.scene = "tutorial"
+        elif action in ("help", "options", "credits"):
+            self.scene = action
 
     def cancel_stroke(self):
         self.drawing = False
@@ -117,6 +167,25 @@ class Game:
             if event.type == pygame.QUIT:
                 self.running = False
                 break
+            # Audio global: también funciona en menú, tutorial y pausa.
+            if event.type == pygame.KEYDOWN and event.key in (pygame.K_m, pygame.K_n):
+                if event.key == pygame.K_m:
+                    self.audio.toggle()
+                else:
+                    self.audio.toggle_music()
+                continue
+            if self.scene == "tutorial":
+                action = self.tutorial.event(event)
+                if action:
+                    self.menu_action(action)
+                continue
+            if self.scene != "play" or self.paused or self.lives == 0:
+                if self.scene == "play" and self.lives == 0 and self.defeat_age < 1.2:
+                    continue
+                action = self.menus.event(event)
+                if action:
+                    self.menu_action(action)
+                continue
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.paused = not self.paused
@@ -128,10 +197,9 @@ class Game:
                 elif event.key == pygame.K_a:
                     self.assistance = not self.assistance
                     self.metrics.toggle(self.assistance)
-                elif event.key == pygame.K_m:
-                    self.audio.toggle()
-                elif event.key == pygame.K_n:
-                    self.audio.toggle_music()
+                elif event.key == pygame.K_SPACE and not self.paused and self.lives > 0:
+                    if self.core.activate_pulse(self.visual_time):
+                        self.metrics.core_event('pulse', self.core.energy, self.advice.action == 'pulse')
                 elif event.key == pygame.K_c:
                     self.cancel_stroke()
                     self.feedback = None
@@ -183,17 +251,18 @@ class Game:
             pending = [tuple(g.runes) for g in self.enemies.ghosts
                        if g.state == 'active' and g.runes]
             hits, defeated, points_awarded = self.enemies.cast(spell.rune)
+            self.core.charge(hits, defeated, self.visual_time)
             self.audio.cast(spell.rune)
             self.assistant_message = (
-                f"{spell.rune}: {hits} fantasma(s) afectado(s)"
+                f"{spell.rune}: {hits} runa(s) eliminada(s)"
                 if hits else f"{spell.rune}: sin objetivos compatibles"
             )
             result['pending_before_cast'] = pending
             print(f"Runas pendientes antes del ataque: {pending}")
             self.score += points_awarded
             self.level = 1 + self.score // 20
-            result['combat'] = {'hits': hits, 'defeated': defeated, 'score_delta': points_awarded}
-            print(f"Combate: {hits} afectados | {defeated} eliminados | +{points_awarded} puntos")
+            result['combat'] = {'hits': hits, 'targets': self.enemies.last_targets, 'defeated': defeated, 'score_delta': points_awarded, 'core_energy': self.core.energy}
+            print(f"Combate: {hits} runas eliminadas | {self.enemies.last_targets} afectados | {defeated} eliminados | +{points_awarded} puntos")
         else:
             # Un rechazo nuevo no cancela el efecto visual de un hechizo previo.
             self.assistant_message = authorization.reason
@@ -437,18 +506,8 @@ class Game:
         return glow
 
     def draw_core(self):
-        # Oscilacion suave en pixeles, independiente de los FPS.
-        phase = math.tau * self.visual_time / cfg.CORE_FLOAT_PERIOD
-        offset = round(cfg.CORE_FLOAT_AMPLITUDE * math.sin(phase))
-        y = cfg.CORE_Y + offset
-
-        # La luz acompana al cristal e ilumina tambien al gato.
-        glow_rect = self.core_glow.get_rect(
-            center=(cfg.CORE_X, y + cfg.CORE_GLOW_OFFSET)
-        )
-        self.screen.blit(self.core_glow, glow_rect)
-        crystal_rect = self.core_sprite.get_rect(center=(cfg.CORE_X, y))
-        self.screen.blit(self.core_sprite, crystal_rect)
+        draw_arcane_core(self.screen, self.core_sprite, self.core_glow,
+                         self.core, self.lives, self.visual_time, self.defeat_age)
 
     def draw_player(self):
 
@@ -519,6 +578,11 @@ class Game:
                 cfg.HUD_HEIGHT
             )
         )
+
+        music = ("ON" if self.audio.music_enabled else "OFF") if self.audio.music_available else "N/D"
+        sfx = ("ON" if self.audio.enabled else "OFF") if self.audio.sounds else "N/D"
+        audio_text = self.small_font.render(f"[M] SFX: {sfx}   [N] MUSICA: {music}", True, cfg.GRAY)
+        self.screen.blit(audio_text, audio_text.get_rect(center=(cfg.WIDTH // 2, cfg.HUD_HEIGHT // 2)))
 
         full = self.assets.hud["heart_full"]
         empty = self.assets.hud["heart_empty"]
@@ -669,41 +733,21 @@ class Game:
     # ==============================================
 
     def draw_pause(self):
-
-        overlay = pygame.Surface(
-            (cfg.WIDTH, cfg.HEIGHT),
-            pygame.SRCALPHA
-        )
-
-        overlay.fill((0, 0, 0, 150))
-
-        self.screen.blit(overlay, (0, 0))
-
-        text = self.font.render(
-            "PAUSA",
-            True,
-            cfg.CREAM
-        )
-
-        self.screen.blit(
-            text,
-            text.get_rect(
-                center=(
-                    cfg.WIDTH // 2,
-                    cfg.HEIGHT // 2
-                )
-            )
-        )
+        self.menus.draw("pause")
 
     # ==============================================
     # 9. RENDERIZACION
     # ==============================================
 
     def update_enemies(self, dt):
-        collisions = self.enemies.update(dt, self.score)
+        collisions = self.enemies.update(dt, self.score, self.core.speed_factor(self.visual_time))
         if collisions and self.visual_time >= self.hurt_until:
-            self.lives = max(0, self.lives - 1)
             self.hurt_until = self.visual_time + 0.75
+            if self.core.absorb(self.visual_time):
+                self.metrics.core_event('shield', self.core.energy)
+                return
+            self.lives = max(0, self.lives - 1)
+            self.core.damage_at = self.visual_time
             self.metrics.damage(self.lives)
             if self.lives == 0:
                 self.metrics.finish("game_over", self.score, self.level, self.lives)
@@ -720,14 +764,26 @@ class Game:
                 sprite = pygame.transform.flip(sprite, True, False)
             rect = sprite.get_rect(center=tuple(round(v) for v in ghost.position))
             self.screen.blit(sprite, rect)
-            if ghost.state == 'active' and ghost.runes:
+            if ghost.hit_age < HIT_FLASH_DURATION and ghost.hit_rune:
+                t = ghost.hit_age / HIT_FLASH_DURATION
+                color = cfg.RUNE_COLORS[ghost.hit_rune]
+                radius = round(max(rect.width, rect.height) * (0.5 + 0.28*t))
+                pygame.draw.circle(self.screen, color, rect.center, radius, max(1, round(3*(1-t))))
+                if ghost.hit_count > 1:
+                    label = self.small_font.render(f"x{ghost.hit_count}", True, color)
+                    self.screen.blit(label, label.get_rect(midtop=(rect.centerx, rect.bottom + 3)))
+            if ghost.state == 'active' and ghost.runes and rect.right > 0 and rect.left < cfg.WIDTH:
                 if self.assistance and self.advice.rune == ghost.runes[0] and 0 <= ghost.position[0] < cfg.WIDTH and cfg.PLAY_TOP <= ghost.position[1] < cfg.HEIGHT:
                     pygame.draw.circle(self.screen, cfg.RUNE_COLORS[self.advice.rune], rect.center, max(rect.width, rect.height)//2 + 6, 2)
                 icons = [self.assets.runes[r] for r in ghost.runes]
                 total = sum(i.get_width() for i in icons) + 4*(len(icons)-1)
-                x = rect.centerx - total//2
+                x = max(6, min(cfg.WIDTH - total - 6, rect.centerx - total//2))
+                height = max(icon.get_height() for icon in icons)
+                y = max(cfg.PLAY_TOP + 6, rect.top - height - 6)
+                panel = pygame.Rect(x-4, y-3, total+8, height+7)
+                pygame.draw.rect(self.screen, cfg.PANEL, panel, border_radius=3)
+                pygame.draw.rect(self.screen, cfg.BORDER, panel, 1, border_radius=3)
                 for i, icon in enumerate(icons):
-                    y = rect.top - icon.get_height() - 3
                     self.screen.blit(icon, (x, y))
                     if i == 0 and self.assistance:
                         # Subrayado discreto: este es el siguiente simbolo.
@@ -736,31 +792,53 @@ class Game:
                                          (x + icon.get_width() - 1, y + icon.get_height()), 2)
                     x += icon.get_width() + 4
 
+    def draw_core_notice(self):
+        """Confirmacion de combate independiente del asistente contextual."""
+        age = self.visual_time - self.core.shield_at
+        duration = cfg.CORE_SHIELD_NOTICE_DURATION
+        if not self.lives or not 0 <= age < duration:
+            return
+        alpha = round(255 * min(1.0, (duration - age) / 0.35))
+        text = self.assistant_font.render("DAÑO BLOQUEADO", True, (165, 222, 255))
+        shadow = self.assistant_font.render("DAÑO BLOQUEADO", True, (18, 18, 35))
+        text.set_alpha(alpha)
+        shadow.set_alpha(alpha)
+        rect = text.get_rect(center=(cfg.PLAYER_X, cfg.FLOOR_Y + 32 - round(8 * age / duration)))
+        self.screen.blit(shadow, rect.move(1, 2))
+        self.screen.blit(text, rect)
+
     def draw_game_over(self):
-        overlay = pygame.Surface((cfg.WIDTH, cfg.HEIGHT), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 175))
-        self.screen.blit(overlay, (0, 0))
-        for text, y in (("FIN DE PARTIDA", cfg.HEIGHT//2-20),
-                        ("[R] Reiniciar", cfg.HEIGHT//2+20)):
-            surface = self.font.render(text, True, cfg.CREAM)
-            self.screen.blit(surface, surface.get_rect(center=(cfg.WIDTH//2,y)))
+        self.menus.draw("defeat")
 
     def render(self):
+        if self.scene != "play":
+            self.draw_background()
+            if self.scene == "tutorial":
+                self.tutorial.draw()
+            else:
+                self.menus.draw(self.scene)
+            pygame.display.flip()
+            return
 
         self.advice = self.coach.advise(
             self.enemies.ghosts, self.lives, (cfg.PLAYER_X, cfg.PLAYER_Y),
-            self.visual_time, cfg.WIDTH, cfg.PLAY_TOP, cfg.HEIGHT
+            self.visual_time, cfg.WIDTH, cfg.PLAY_TOP, cfg.HEIGHT, self.core
         ) if self.assistance else Advice("")
         self.draw_background()
         self.draw_core()
         self.draw_player()
         self.draw_enemies()
+        self.draw_core_notice()
         self.draw_stroke()
         self.draw_hud()
         self.draw_assistant()
         self.draw_controls()
+        if self.lives > 0:
+            hint = self.small_font.render("[ESPACIO] PULSO" + (" LISTO" if self.core.ready else ""), True,
+                                          cfg.CREAM if self.core.ready else cfg.GRAY)
+            self.screen.blit(hint, hint.get_rect(midbottom=(cfg.WIDTH//2, cfg.CONTROLS_Y)))
 
-        if self.lives == 0:
+        if self.lives == 0 and self.defeat_age >= 1.2:
             self.draw_game_over()
         elif self.paused:
             self.draw_pause()
@@ -778,20 +856,26 @@ class Game:
             while self.running:
 
                 dt = self.clock.tick(cfg.FPS) / 1000.0
-                was_paused = self.paused
-                if not was_paused and self.lives > 0:
+                was_active = self.scene == "play" and not self.paused and self.lives > 0
+                previous_match = self.metrics
+                if was_active:
                     self.visual_time += dt
+                if self.scene == "play" and self.lives == 0:
+                    self.defeat_age += dt
                 self.handle_events()
                 if not self.running:
                     break
-                if not was_paused and not self.paused and self.lives > 0:
+                active = self.scene == "play" and self.lives > 0
+                if was_active and active and not self.paused and self.metrics is previous_match:
                     self.metrics.tick(dt)
                     self.update_enemies(dt)
-                self.audio.sync_music(self.lives > 0, self.paused)
+                if self.scene == "tutorial":
+                    self.tutorial.update(dt)
+                self.audio.sync_scene(self.scene, self.lives, self.paused)
                 self.render()
 
         finally:
 
-            self.metrics.finish("exit", self.score, self.level, self.lives)
+            self.finish_match("exit")
             self.audio.sync_music(False)
             pygame.quit()

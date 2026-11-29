@@ -45,7 +45,7 @@ PLAYER_Y = FLOOR_Y - 18
 ASSISTANT_WIDTH = int(WIDTH * 0.515625)
 ASSISTANT_HEIGHT = int(HEIGHT * 0.083333)
 ASSISTANT_X = (WIDTH - ASSISTANT_WIDTH) // 2
-ASSISTANT_Y = int(HEIGHT * 0.842857)
+ASSISTANT_Y = int(HEIGHT * 0.828125)
 
 # Coordenada de la linea base aproximada de los controles.
 CONTROLS_Y = int(HEIGHT * 0.952381)
@@ -130,3 +130,15 @@ CORE_GLOW_COLOR = (236, 175, 86)
 
 # Duraciones originales PICO-8, convertidas desde 30 actualizaciones/s.
 IDLE_FRAME_DURATIONS = (15 / 30, 5 / 30, 15 / 30, 5 / 30)
+
+# Sistema arcano: parámetros piloto
+CORE_HIT_ENERGY = 8
+CORE_KILL_ENERGY = 4
+CORE_PULSE_DURATION = 5.0
+CORE_SLOW_FACTOR = 0.5
+CORE_AUTO_SHIELD = True
+
+CORE_SHIELD_NOTICE_DURATION = 1.2
+
+# None: nueva semilla por partida; entero: repetir secuencia aleatoria.
+MATCH_SEED = None

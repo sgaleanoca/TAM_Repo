@@ -7,7 +7,8 @@ from pathlib import Path
 
 
 class MatchMetrics:
-    def __init__(self, directory, assistance):
+    def __init__(self, directory, assistance, seed=None):
+        self.seed = seed
         self.id = uuid.uuid4().hex
         self.path = Path(directory) / f'{self.id}.jsonl'
         self.modes = {bool(assistance)}
@@ -15,12 +16,12 @@ class MatchMetrics:
         self.duration = 0.0
         self.mode_time = {'ON': 0.0, 'OFF': 0.0}
         self.counts = dict.fromkeys(('strokes', 'hybrid_accepted', 'rule_blocked',
-            'authorized', 'no_hit', 'hits', 'defeated', 'lives_lost',
-            'advice_opportunities', 'advice_matches'), 0)
+            'authorized', 'no_hit', 'hits', 'targets', 'defeated', 'lives_lost',
+            'advice_opportunities', 'advice_matches', 'shields_used', 'pulses_used', 'pulse_advice_followed'), 0)
         self.latencies = []
         self.closed = False
         self.failed = False
-        self.emit('start', assistance=self.mode)
+        self.emit('start', assistance=self.mode, build='16.6-pilot', seed=self.seed)
 
     def emit(self, event, **data):
         if self.failed:
@@ -28,7 +29,7 @@ class MatchMetrics:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open('a', encoding='utf-8') as f:
-                f.write(json.dumps(dict(schema=1, match_id=self.id, event=event,
+                f.write(json.dumps(dict(schema=4, match_id=self.id, event=event,
                     utc=datetime.now(timezone.utc).isoformat(),
                     game_seconds=round(self.duration, 4), **data),
                     ensure_ascii=False, allow_nan=False) + '\n')
@@ -63,7 +64,7 @@ class MatchMetrics:
         c['strokes'] += 1; c['hybrid_accepted'] += accepted
         c['rule_blocked'] += accepted and not authorized
         c['authorized'] += authorized; c['no_hit'] += authorized and hits == 0
-        c['hits'] += hits; c['defeated'] += defeated
+        c['hits'] += hits; c['targets'] += int(combat.get('targets', 0)); c['defeated'] += defeated
         if self.mode and advice:
             c['advice_opportunities'] += 1
             c['advice_matches'] += authorized and a['rune'] == advice
@@ -74,8 +75,18 @@ class MatchMetrics:
             candidate=(result.get('prediction') or {}).get('class_name'),
             hybrid_accepted=accepted, hybrid_reason=d.get('reason'),
             authorized=authorized, rune=a['rune'], rule_reason=a['reason'],
-            closure_ratio=a['closure_ratio'], hits=hits, defeated=defeated,
+            closure_ratio=a['closure_ratio'], hits=hits, targets=int(combat.get('targets', 0)), defeated=defeated,
+            core_energy=combat.get('core_energy'),
             latency_ms=latency if math.isfinite(latency) else None)
+
+    def core_event(self, action, energy, advised=False):
+        if self.closed:
+            return
+        self.counts['shields_used' if action == 'shield' else 'pulses_used'] += 1
+        if action == 'pulse' and self.mode and advised:
+            self.counts['pulse_advice_followed'] += 1
+        self.emit('core', action=action, energy=energy, assistance=self.mode,
+                  advised=bool(advised and self.mode))
 
     def damage(self, lives):
         if not self.closed:
@@ -87,7 +98,7 @@ class MatchMetrics:
             return
         self.closed = True
         mode = 'MIXED' if len(self.modes)>1 else ('ON' if True in self.modes else 'OFF')
-        self.emit('summary', reason=reason, mode=mode, mode_seconds=self.mode_time,
+        self.emit('summary', reason=reason, mode=mode, mode_seconds=self.mode_time, seed=self.seed, build='16.6-pilot',
             score=score, level=level, lives=lives, **self.counts,
             mean_latency_ms=sum(self.latencies)/len(self.latencies) if self.latencies else None)
         if not self.failed:

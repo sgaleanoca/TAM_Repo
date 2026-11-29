@@ -5,6 +5,10 @@ import random
 
 RUNES = ('horizontal', 'vertical', 'wedge', 'vee')
 MAX_GHOSTS = 8
+BASE_SPEED = 0.15
+SCORE_SPEED_GAIN = 0.001
+MAX_SPEED = 0.25
+HIT_FLASH_DURATION = 0.28
 FRAME_TIME = 5 / 30
 
 
@@ -24,6 +28,9 @@ class Ghost:
     age: float = 0.0
     vanish_age: float = 0.0
     state: str = 'active'
+    hit_age: float = math.inf
+    hit_rune: str | None = None
+    hit_count: int = 0
 
     @property
     def position(self):
@@ -32,19 +39,34 @@ class Ghost:
         y += 18 * math.sin(math.tau * 0.75 * self.age) * (1-self.progress)
         return x, y
 
+    def consecutive_hits(self, rune):
+        if self.state != 'active':
+            return 0
+        count = 0
+        for pending in self.runes:
+            if pending != rune:
+                break
+            count += 1
+        return count
+
     def hit(self, rune):
-        if self.state != 'active' or not self.runes or self.runes[0] != rune:
-            return False
-        self.runes.pop(0)
+        count = self.consecutive_hits(rune)
+        if not count:
+            return 0
+        del self.runes[:count]
+        self.hit_age = 0.0
+        self.hit_rune = rune
+        self.hit_count = count
         if not self.runes:
             self.state = 'defeated'
-        return True
+        return count
 
-    def update(self, dt, score):
+    def update(self, dt, score, speed_factor=1.0):
+        self.hit_age += dt
         if self.state == 'active':
-            self.age += dt
+            self.age += dt * speed_factor
             # Adaptación a pantalla de 960 px; velocidad limitada para jugabilidad.
-            self.progress = min(1.0, self.progress + min(0.32, 0.15 + 0.0015*score)*dt)
+            self.progress = min(1.0, self.progress + min(MAX_SPEED, BASE_SPEED + SCORE_SPEED_GAIN*score)*dt*speed_factor)
             if math.dist(self.position, self.target) <= 38 or self.progress >= 1:
                 self.state = 'collision'
                 return True
@@ -82,15 +104,18 @@ class EnemySystem:
 
     def cast(self, rune):
         hits = defeated = 0
+        self.last_targets = 0
         for ghost in self.ghosts:
-            if ghost.hit(rune):
-                hits += 1
+            count = ghost.hit(rune)
+            if count:
+                hits += count
+                self.last_targets += 1
                 defeated += ghost.state == 'defeated'
         # Bono simultáneo del PICO-8, aplicado una vez por hechizo.
         return hits, defeated, defeated * (2 if defeated > 1 else 1)
 
-    def update(self, dt, score):
-        collisions = sum(g.update(dt, score) for g in self.ghosts)
+    def update(self, dt, score, speed_factor=1.0):
+        collisions = sum(g.update(dt, score, speed_factor) for g in self.ghosts)
         old = len(self.ghosts)
         self.ghosts = [g for g in self.ghosts if not g.expired]
         self.removed += old - len(self.ghosts)

@@ -1,12 +1,14 @@
 PROMPT_CLASIFICADOR = """
 Clasifica la pregunta del usuario.
 
-VALIDO: preguntas o ejercicios relacionados con
-electricidad, electronica, circuitos y dispositivos.
+VALIDO: cualquier pregunta conceptual, teorica,
+matematica o practica relacionada con Circuitos
+y Dispositivos electricos y electronicos.
 
-INVALIDO: cualquier otro tema.
+INVALIDO: preguntas ajenas a este campo de estudio.
 
-Ejemplos:
+Los siguientes ejemplos son ilustrativos y no
+representan una lista cerrada de temas permitidos.
 
 Pregunta: Que establece la ley de Ohm?
 Respuesta: VALIDO
@@ -18,6 +20,9 @@ Pregunta: Calcula la potencia con 5 V y 2 A.
 Respuesta: VALIDO
 
 Pregunta: Que diferencia hay entre BJT y MOSFET?
+Respuesta: VALIDO
+
+Pregunta: Que es la polarizacion de un transistor?
 Respuesta: VALIDO
 
 Pregunta: Quien fue Napoleon?
@@ -37,4 +42,5 @@ MENSAJE_RECHAZO = (
     "Esta pregunta no hace parte del temario "
     "de Circuitos y Dispositivos."
 )
+
 

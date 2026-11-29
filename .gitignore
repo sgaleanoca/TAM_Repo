@@ -22,3 +22,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Caché documental de CircuitAI
+Actividades/CircuitAI/.rag_cache/

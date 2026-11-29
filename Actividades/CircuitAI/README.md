@@ -2,83 +2,113 @@
 
 ## Descripción
 
-CircuitAI es un chatbot académico especializado en Circuitos
-y Dispositivos electrónicos, desarrollado como actividad de
-la asignatura Teoría de Aprendizaje de Máquina (TAM) de la
-Universidad Nacional de Colombia.
+CircuitAI es una aplicación académica de inteligencia artificial
+local desarrollada para la asignatura Teoría de Aprendizaje de
+Máquina (TAM) de la Universidad Nacional de Colombia.
 
-La aplicación utiliza un modelo de lenguaje ejecutado localmente
-mediante Ollama, permitiendo responder preguntas relacionadas
-con la asignatura y rechazar consultas fuera del dominio establecido.
+La aplicación integra dos módulos independientes dentro de una
+única interfaz web desarrollada mediante Streamlit:
 
-La interfaz gráfica se implementó mediante Streamlit.
+- Chatbot especializado en Circuitos y Dispositivos.
+- Chatbot de consulta documental mediante RAG.
 
-## Objetivo
+Los modelos de lenguaje y embeddings se ejecutan localmente
+mediante Ollama, sin requerir claves API ni servicios externos
+para la inferencia.
 
-Implementar un chatbot especializado mediante un modelo de
-lenguaje local, capaz de recibir instrucciones, validar su
-pertinencia temática, generar respuestas y presentarlas como
-cadenas de texto (strings) en una interfaz web.
+## Objetivos
+
+- Implementar modelos de lenguaje locales.
+- Aplicar ingeniería de prompts y clasificación temática.
+- Procesar documentos PDF mediante recuperación documental.
+- Generar y almacenar embeddings en una base vectorial.
+- Ejecutar comandos de Ollama desde Python.
+- Capturar las respuestas como cadenas de texto (strings).
+- Integrar los componentes en una aplicación Streamlit.
 
 ## Tecnologías utilizadas
 
-- Python
-- Ollama
-- Qwen 2.5 1.5B
-- LangChain
-- Streamlit
-- Subprocess
-- Lubuntu
-
-## Arquitectura del sistema
-
-El funcionamiento de CircuitAI se divide en las siguientes etapas:
-
-1. El usuario introduce una pregunta mediante Streamlit.
-2. El modelo Qwen clasifica la pregunta mediante LangChain.
-3. Si la pregunta pertenece al temario, Python ejecuta el modelo
-   personalizado CircuitAI mediante subprocess.
-4. La salida estándar del comando (stdout) se captura como string.
-5. Streamlit presenta la respuesta al usuario.
-6. Si la pregunta está fuera del temario, se devuelve un mensaje
-   de rechazo predefinido.
-
-## Estructura del proyecto
-
-```text
-CircuitAI/
-├── Modelfile
-├── app.py
-├── modelo.py
-├── prompts.py
-├── requirements.txt
-└── README.md
-```
-
-| Archivo | Descripción |
+| Tecnología | Función |
 |---|---|
-| Modelfile | Configuración persistente del modelo personalizado. |
-| app.py | Interfaz gráfica desarrollada en Streamlit. |
-| modelo.py | Clasificación temática y ejecución del modelo local. |
-| prompts.py | Instrucciones del clasificador temático. |
-| requirements.txt | Dependencias de Python. |
-| README.md | Documentación del proyecto. |
+| Python | Lógica de la aplicación |
+| Ollama | Ejecución local de modelos |
+| Qwen 2.5 1.5B | Chatbot especializado |
+| Llama 3.2 1B | Generación de respuestas documentales |
+| Nomic Embed Text | Generación de embeddings |
+| LangChain | Clasificación y recuperación documental |
+| ChromaDB | Almacenamiento vectorial persistente |
+| PyPDFLoader | Extracción de texto de documentos PDF |
+| RecursiveCharacterTextSplitter | Fragmentación de documentos |
+| Subprocess | Ejecución de comandos del sistema |
+| Streamlit | Interfaz gráfica |
 
 ## Entorno de desarrollo
 
-La aplicación fue desarrollada en una máquina virtual
-Lubuntu mediante VirtualBox, con los siguientes recursos:
+La aplicación fue desarrollada y probada en una máquina
+virtual Lubuntu mediante VirtualBox.
 
-- 4 procesadores virtuales.
-- 6 GB de memoria RAM.
-- Inferencia mediante CPU.
+- Procesadores virtuales: 6.
+- Memoria RAM asignada: 7164 MB.
+- Procesamiento de modelos mediante CPU.
+- Entorno virtual independiente de Python.
 
-## Configuración del modelo
+## Arquitectura del sistema
+
+```mermaid
+flowchart TD
+    A[Usuario] --> B[Streamlit]
+
+    B --> C[Circuitos y Dispositivos]
+    B --> D[Consulta documental]
+
+    C --> E[Clasificador temático]
+    E --> F{Pregunta válida}
+    F -->|Sí| G[Qwen 2.5 1.5B]
+    F -->|No| H[Mensaje de rechazo]
+
+    D --> I[Procesamiento PDF]
+    I --> J[Fragmentación]
+    J --> K[Nomic Embed Text]
+    K --> L[ChromaDB]
+    L --> M[Recuperación contextual]
+    M --> N[Pregunta + contexto]
+    N --> O[Llama 3.2 1B]
+
+    G --> P[Respuesta como string]
+    O --> P
+    H --> P
+    P --> Q[Interfaz Streamlit]
+```
+
+## Módulo 1: Circuitos y Dispositivos
+
+Este módulo permite realizar consultas relacionadas con
+Circuitos y Dispositivos eléctricos y electrónicos.
+
+Utiliza Qwen 2.5 1.5B como modelo base, con una configuración
+personalizada mediante un Modelfile.
+
+### Funcionamiento
+
+1. El usuario introduce una pregunta.
+2. LangChain clasifica la consulta.
+3. Si la pregunta pertenece al dominio establecido, se ejecuta
+   el modelo personalizado CircuitAI.
+4. La respuesta se captura como una cadena de texto.
+5. Streamlit presenta la respuesta al usuario.
+
+Si la pregunta no pertenece al dominio establecido, se muestra
+el siguiente mensaje:
+
+> Esta pregunta no hace parte del temario de Circuitos y Dispositivos.
+
+### Configuración del modelo
 
 | Parámetro | Valor |
 |---|---|
-| Modelo base | Qwen 2.5 1.5B |
-| Temperatura | 0.3 |
+| Modelo base | qwen2.5:1.5b |
+| Modelo personalizado | circuitai |
+| Temperature | 0.3 |
 | Top P | 0.8 |
 | Top K | 20 |
 | Repeat penalty | 1.1 |
@@ -86,8 +116,106 @@ Lubuntu mediante VirtualBox, con los siguientes recursos:
 | Hilos de procesamiento | 4 |
 | Máximo de generación | 256 tokens |
 
-La configuración se almacena mediante un Modelfile, evitando
-tener que establecer manualmente los parámetros en cada ejecución.
+## Módulo 2: Consulta documental
+
+Este módulo implementa un sistema RAG
+(Retrieval-Augmented Generation), tomando como referencia
+el notebook Agentes_local_TAM.ipynb presentado en clase.
+
+Permite cargar documentos PDF, generar representaciones
+vectoriales de su contenido y realizar consultas utilizando
+información recuperada del documento.
+
+### Funcionamiento
+
+1. Carga del documento PDF.
+2. Introducción de una descripción obligatoria.
+3. Extracción del texto mediante PyPDFLoader.
+4. División del contenido en fragmentos.
+5. Generación de embeddings mediante Nomic Embed Text.
+6. Almacenamiento vectorial mediante ChromaDB.
+7. Recuperación de información relevante.
+8. Concatenación de la pregunta y el contexto recuperado.
+9. Ejecución del modelo Llama mediante subprocess.
+10. Captura y visualización de la respuesta como string.
+
+### Configuración del modelo documental
+
+| Parámetro | Valor |
+|---|---|
+| Modelo base | llama3.2:1b |
+| Modelo personalizado | llama-documental |
+| Temperature | 0.3 |
+| Top P | 0.9 |
+| Repeat penalty | 1.15 |
+| Ventana de contexto | 4096 tokens |
+| Hilos de procesamiento | 6 |
+| Máximo de generación | 512 tokens |
+
+### Configuración del RAG
+
+| Parámetro | Valor |
+|---|---|
+| Modelo de embeddings | nomic-embed-text |
+| Tamaño de fragmento | 1500 caracteres |
+| Solapamiento | 300 caracteres |
+| Recuperación semántica inicial | 4 fragmentos |
+| Base vectorial | ChromaDB |
+| Almacenamiento | Persistente |
+
+### Mejoras de recuperación
+
+Se incorporaron las siguientes estrategias:
+
+- Búsqueda mediante similitud semántica.
+- Coincidencia complementaria de palabras.
+- Penalización de fragmentos correspondientes a índices.
+- Recuperación de fragmentos vecinos.
+- Limitación de la longitud del contexto.
+- Conservación del orden original de los fragmentos.
+
+Estas estrategias buscan mejorar la continuidad de la
+información recuperada, especialmente cuando el contenido
+se encuentra distribuido entre diferentes páginas.
+
+### Persistencia documental
+
+Se implementó una caché local mediante ChromaDB.
+
+Cada documento se identifica utilizando una huella SHA-256
+calculada a partir de su contenido y los parámetros de
+indexación.
+
+Esto permite reutilizar los embeddings de documentos
+previamente procesados, evitando repetir innecesariamente
+la etapa de indexación.
+
+## Estructura del proyecto
+
+```text
+CircuitAI/
+├── app.py
+├── modelo.py
+├── prompts.py
+├── rag.py
+├── Modelfile
+├── Modelfile.documental
+├── requirements.txt
+├── README.md
+└── .gitignore
+```
+
+| Archivo | Descripción |
+|---|---|
+| app.py | Interfaz gráfica con dos pestañas |
+| modelo.py | Clasificación y generación del chatbot especializado |
+| prompts.py | Instrucciones del clasificador temático |
+| rag.py | Procesamiento y recuperación documental |
+| Modelfile | Configuración personalizada de Qwen |
+| Modelfile.documental | Configuración personalizada de Llama |
+| requirements.txt | Dependencias de Python |
+| README.md | Documentación del proyecto |
+| .gitignore | Exclusión de archivos locales |
 
 ## Instalación
 
@@ -99,21 +227,24 @@ sudo apt install -y curl zstd python3-venv
 curl -fsSL https://ollama.com/install.sh | sh
 ```
 
-### 2. Descargar el modelo base
+### 2. Descargar los modelos
 
 ```bash
 ollama pull qwen2.5:1.5b
+ollama pull llama3.2:1b
+ollama pull nomic-embed-text
 ```
 
-### 3. Crear el modelo personalizado
+### 3. Crear los modelos personalizados
 
 Desde la carpeta CircuitAI:
 
 ```bash
 ollama create circuitai -f Modelfile
+ollama create llama-documental -f Modelfile.documental
 ```
 
-### 4. Crear el entorno virtual de Python
+### 4. Crear el entorno virtual
 
 ```bash
 python3 -m venv .venv
@@ -128,13 +259,13 @@ pip install -r requirements.txt
 
 ## Ejecución
 
-Verificar que el servicio de Ollama se encuentre activo:
+Verificar el servicio de Ollama:
 
 ```bash
 systemctl is-active ollama
 ```
 
-En caso de que esté detenido:
+En caso de que se encuentre detenido:
 
 ```bash
 sudo systemctl start ollama
@@ -146,28 +277,26 @@ Activar el entorno virtual:
 source .venv/bin/activate
 ```
 
-Ejecutar la aplicación:
+Ejecutar Streamlit:
 
 ```bash
 streamlit run app.py
 ```
 
-Acceder desde el navegador a:
+Acceder desde el navegador:
 
 http://localhost:8501
 
-## Comunicación con el modelo local
+## Comunicación con los modelos locales
 
-La generación de respuestas se realiza mediante la biblioteca
-subprocess de Python, ejecutando directamente el comando:
+La generación de respuestas se realiza mediante subprocess,
+ejecutando directamente los comandos de Ollama desde Python.
 
-```bash
-ollama run circuitai "Explícame la ley de Ohm"
-```
-
-La respuesta se captura mediante:
+Ejemplo:
 
 ```python
+import subprocess
+
 resultado = subprocess.run(
     ["ollama", "run", "circuitai", pregunta],
     capture_output=True,
@@ -179,60 +308,85 @@ resultado = subprocess.run(
 respuesta = resultado.stdout.strip()
 ```
 
-El parámetro text=True permite obtener la salida del modelo
-como una cadena de texto de tipo str, que posteriormente
-se presenta en la interfaz de Streamlit.
+El parámetro text=True permite capturar la salida estándar
+del proceso como una cadena de texto de tipo str.
 
-## Restricción temática
-
-Se utiliza una cadena de LangChain para clasificar las
-preguntas mediante dos posibles etiquetas:
-
-- VALIDO: pregunta relacionada con Circuitos y Dispositivos.
-- INVALIDO: pregunta fuera del temario.
-
-Cuando una pregunta se clasifica como inválida, la aplicación
-devuelve el siguiente mensaje:
-
-> Esta pregunta no hace parte del temario de Circuitos
-> y Dispositivos.
+Este procedimiento adapta la ejecución de comandos enseñada
+en el notebook de clase al entorno de Python y Linux.
 
 ## Pruebas funcionales
 
-| Pregunta | Resultado observado |
+### Chatbot de Circuitos y Dispositivos
+
+| Consulta | Resultado observado |
 |---|---|
-| ¿Qué establece la ley de Ohm? | Respuesta correcta. |
-| ¿Quién fue Napoleón? | Consulta rechazada. |
-| Calcula la corriente para 12 V y 4 ohmios. | Resultado correcto: 3 A. |
-| ¿Cómo se prepara una pizza? | Consulta rechazada. |
+| ¿Qué establece la ley de Ohm? | Respuesta correcta |
+| Calcula la corriente para 12 V y 4 ohmios | Resultado de 3 A |
+| ¿Quién fue Napoleón? | Consulta rechazada |
+| ¿Cómo se prepara una pizza? | Consulta rechazada |
 
-Las cuatro pruebas funcionales finales obtuvieron los resultados
-esperados. Sin embargo, este conjunto reducido de pruebas no
-representa una evaluación general de la precisión del modelo.
+### Consulta documental
 
-## Funcionamiento local
+Se utilizó como documento de prueba el Libro 4 del RETIE,
+correspondiente a la evaluación de la conformidad.
 
-El modelo se ejecuta dentro del sistema operativo mediante
-Ollama, sin necesidad de utilizar claves API ni servicios
-externos para la inferencia.
+Las pruebas permitieron comprobar:
 
-Una vez descargado el modelo e instaladas las dependencias,
-la arquitectura permite ejecutar la aplicación sin conexión
-a internet.
+- Carga y procesamiento del PDF.
+- Generación de embeddings.
+- Almacenamiento vectorial.
+- Recuperación de fragmentos.
+- Generación de respuestas mediante Llama.
+- Visualización de la información recuperada.
+
+## Análisis de resultados
+
+El chatbot especializado obtuvo resultados satisfactorios
+en las pruebas funcionales iniciales de clasificación
+temática y generación de respuestas básicas.
+
+En el módulo documental, la recuperación híbrida y la
+incorporación de fragmentos vecinos mejoraron la localización
+de información relevante.
+
+Sin embargo, se identificaron dificultades en la interpretación
+y enumeración de información normativa por parte de
+Llama 3.2 1B.
+
+El modelo llegó a mezclar requisitos de certificación con
+alternativas pertenecientes a diferentes apartados del
+documento.
+
+Estos resultados evidencian que la calidad de un sistema RAG
+depende tanto de la recuperación de información como de la
+capacidad del modelo generativo para interpretar el contexto.
 
 ## Limitaciones
 
-- El modelo puede generar respuestas técnicamente incorrectas.
-- El clasificador puede aceptar o rechazar preguntas erróneamente.
-- La restricción temática no es infalible.
-- El rendimiento depende de los recursos computacionales disponibles.
+- Los modelos pueden generar información incorrecta.
+- La clasificación temática no es infalible.
+- La recuperación documental puede ser incompleta.
+- Los modelos pequeños presentan limitaciones de razonamiento.
+- La indexación inicial puede tardar varios minutos.
+- El rendimiento depende de los recursos computacionales.
+- Los PDF escaneados pueden requerir OCR.
 - Las preguntas se procesan de manera independiente.
-- El modelo no fue reentrenado para esta actividad.
+- Los modelos no fueron reentrenados para esta actividad.
+- Las pruebas realizadas no constituyen una evaluación
+  exhaustiva de la precisión del sistema.
+
+CircuitAI se presenta como un prototipo académico experimental,
+no como una fuente infalible de información técnica o normativa.
 
 ## Contexto académico
 
 - Universidad Nacional de Colombia.
 - Sede Manizales.
 - Ingeniería Electrónica.
-- Asignatura: Teoría de Aprendizaje de Máquina.
+- Teoría de Aprendizaje de Máquina (TAM).
 - Periodo académico: 2026-II.
+
+## Versión
+
+CircuitAI 2.0 — Chatbot especializado y recuperación documental local.
+

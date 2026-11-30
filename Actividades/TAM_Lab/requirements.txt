@@ -1,0 +1,30 @@
+# =============================================================================
+# TAM Lab — Dependencias Directas Verificadas
+# Entorno recomendado: Python 3.12 (probado en Python 3.12.16 sobre Linux x86_64)
+# =============================================================================
+
+# Interfaz gráfica web interactiva
+streamlit==1.67.0
+
+# Aprendizaje de Máquina, Redes Neuronales (MLP, CNN, RNN, LSTM, GRU) y Visión
+tensorflow-cpu==2.21.0
+keras==3.15.1
+scikit-learn==1.9.1
+scipy==1.18.1
+numpy==2.5.5
+pandas==3.1.2
+matplotlib==3.11.2
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+
+# Agente Conversacional Local (CircuitAI), LangChain, Embeddings y ChromaDB RAG
+langchain-core==1.8.5
+langchain-community==0.4.2
+langchain-ollama==1.2.0
+langchain-chroma==1.2.0
+langchain-text-splitters==1.2.0
+chromadb==1.5.9
+pypdf==7.2.0
+
+# Pruebas automatizadas reproducibles
+pytest==9.2.0

@@ -1,0 +1,46 @@
+# Entornos virtuales de Python
+.venv/
+venv/
+env/
+
+# Cachés de Python, compilación y pruebas
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Puntos de control de Jupyter Notebook
+.ipynb_checkpoints/
+
+# Caché vectorial de RAG / ChromaDB
+.rag_cache/
+chroma_db/
+*.sqlite3
+
+# Variables de entorno, secretos de Streamlit y credenciales
+.env
+.env.*
+.streamlit/secrets.toml
+*.pem
+*.key
+*credentials*.json
+*secret*
+*token*
+
+# Datasets descargables y modelos binarios pesados de Ollama
+*.npz
+*.tar.gz
+*.zip
+mnist.npz
+*.gguf
+*.bin
+models/blobs/
+
+# Archivos temporales y de sistema
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

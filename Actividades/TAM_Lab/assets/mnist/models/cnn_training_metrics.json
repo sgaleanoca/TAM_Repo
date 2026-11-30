@@ -1,0 +1,18 @@
+{
+  "epochs": 30,
+  "batch_size": 32,
+  "validation_split": 0.2,
+  "total_params": 50186,
+  "input_intensity_range": [
+    0.0,
+    1.0
+  ],
+  "normalized_0_1": true,
+  "final_train_accuracy": 0.999666690826416,
+  "final_train_loss": 0.0009606876410543919,
+  "final_val_accuracy": 0.9890833497047424,
+  "final_val_loss": 0.07797405868768692,
+  "test_accuracy": 0.9904999732971191,
+  "test_loss": 0.06272132694721222,
+  "model_path": "models/mnist_cnn.keras"
+}

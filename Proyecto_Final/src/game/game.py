@@ -78,7 +78,8 @@ class Game:
 
         self.assistant_font = PixelFont(18)
 
-        self.play_background = scenery(False)
+        self.play_background = self.create_play_background()
+        self.player_outlines = {}
         self.menu_background = scenery(True)
         self.menus = Menus(self)
         self.tutorial = None
@@ -314,6 +315,27 @@ class Game:
     # 2. ESCENARIO
     # ==============================================
 
+    @staticmethod
+    def create_play_background():
+        """Reduce los acentos del escenario sin alterar el menu ni sus assets."""
+        background = scenery(False).convert()
+        with pygame.PixelArray(background) as pixels:
+            for source, target in cfg.PLAY_BACKGROUND_REMAP:
+                pixels.replace(source, target)
+        return background
+
+    def player_outline(self, sprite):
+        """Silueta opaca derivada del canal alfa; cache por fotograma."""
+        key = id(sprite)
+        if key not in self.player_outlines:
+            mask = pygame.mask.from_surface(sprite)
+            silhouette = pygame.Surface(sprite.get_size(), pygame.SRCALPHA)
+            mask.to_surface(surface=silhouette,
+                            setcolor=(*cfg.PLAYER_OUTLINE_COLOR, 255),
+                            unsetcolor=(0, 0, 0, 0))
+            self.player_outlines[key] = silhouette
+        return self.player_outlines[key]
+
     def draw_background(self):
         menu = self.scene != "play"
         self.screen.blit(self.menu_background if menu else self.play_background, (0, 0))
@@ -400,6 +422,11 @@ class Game:
             )
         )
 
+        # Contorno exterior pixelado; se aplica a todos los fotogramas.
+        outline = self.player_outline(sprite)
+        width = cfg.PLAYER_OUTLINE_WIDTH
+        for dx, dy in ((-width, 0), (width, 0), (0, -width), (0, width)):
+            self.screen.blit(outline, rect.move(dx, dy))
         self.screen.blit(sprite, rect)
 
     # ==============================================

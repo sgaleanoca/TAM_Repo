@@ -92,6 +92,18 @@ RUNE_SCALE = 3
 
 HEART_SCALE = 3
 
+# Contraste visual exclusivo de la partida (paleta PICO-8).
+# Orden importante: los colores destino no se vuelven a sustituir.
+PLAY_BACKGROUND_REMAP = (
+    (pal.LAVENDER, pal.DARK_GRAY),
+    (pal.WHITE, pal.LAVENDER),
+    (pal.ORANGE, pal.BROWN),
+    (pal.YELLOW, pal.ORANGE),
+    (pal.PEACH, pal.DARK_GRAY),
+)
+PLAYER_OUTLINE_COLOR = pal.LIGHT_GRAY
+PLAYER_OUTLINE_WIDTH = 2
+
 
 # ==================================================
 # 7. ESTADO INICIAL DEL JUEGO

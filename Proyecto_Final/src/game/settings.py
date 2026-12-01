@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from . import palette as pal
+
 
 # ==================================================
 # 1. RUTAS DEL PROYECTO
@@ -19,7 +21,7 @@ RUNES_DIR = ASSETS_DIR / "runes"
 TITLE = "Sigil Guard"
 
 WIDTH = 960
-HEIGHT = 640
+HEIGHT = 720
 
 FPS = 60
 
@@ -36,7 +38,7 @@ PLAY_TOP = MARGIN + HUD_HEIGHT
 PLAY_WIDTH = WIDTH - 2 * MARGIN
 PLAY_HEIGHT = HEIGHT - 2 * MARGIN - HUD_HEIGHT
 
-FLOOR_Y = int(HEIGHT * 0.65)
+FLOOR_Y = int(HEIGHT * 0.72)
 
 PLAYER_X = WIDTH // 2
 PLAYER_Y = FLOOR_Y - 18
@@ -52,44 +54,32 @@ CONTROLS_Y = int(HEIGHT * 0.952381)
 
 
 # ==================================================
-# 4. PALETA DE COLORES
+# 4. PALETA DE COLORES - PICO-8
 # ==================================================
 
-BACKGROUND = (10, 10, 26)
-
-HUD_BACKGROUND = (14, 14, 30)
-
-WALL = (34, 34, 64)
-WALL_DARK = (16, 16, 40)
-WALL_LINE = (27, 27, 54)
-
-FLOOR = (88, 82, 112)
-FLOOR_LINE = (60, 54, 82)
-
-BORDER = (94, 92, 124)
-
-PANEL = (20, 20, 46)
-
-WHITE = (240, 240, 240)
-CREAM = (255, 241, 199)
-GRAY = (176, 170, 198)
-
-RED = (255, 0, 77)
-BLUE = (41, 173, 255)
-GREEN = (0, 228, 54)
-YELLOW = (255, 236, 39)
+BACKGROUND = pal.DARK_BLUE
+HUD_BACKGROUND = pal.BLACK
+WALL = pal.DARK_BLUE
+WALL_DARK = pal.BLACK
+WALL_LINE = pal.DARK_GRAY
+FLOOR = pal.DARK_GRAY
+FLOOR_LINE = pal.BLACK
+BORDER = pal.LAVENDER
+PANEL = pal.BLACK
+WHITE = pal.WHITE
+CREAM = pal.WHITE
+GRAY = pal.LIGHT_GRAY
+RED = pal.RED
+BLUE = pal.BLUE
+GREEN = pal.GREEN
+YELLOW = pal.YELLOW
 
 
 # ==================================================
 # 5. RUNAS
 # ==================================================
 
-RUNE_COLORS = {
-    "horizontal": RED,
-    "vertical": BLUE,
-    "wedge": GREEN,
-    "vee": YELLOW
-}
+RUNE_COLORS = pal.RUNE_COLORS.copy()
 
 
 # ==================================================
@@ -126,7 +116,7 @@ CORE_FLOAT_PERIOD = 2.8  # segundos
 CORE_GLOW_OFFSET = 24
 CORE_SCALE = 3
 CORE_GLOW_RADIUS = 165
-CORE_GLOW_COLOR = (236, 175, 86)
+CORE_GLOW_COLOR = pal.YELLOW
 
 # Duraciones originales PICO-8, convertidas desde 30 actualizaciones/s.
 IDLE_FRAME_DURATIONS = (15 / 30, 5 / 30, 15 / 30, 5 / 30)

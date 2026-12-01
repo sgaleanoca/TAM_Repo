@@ -1,6 +1,8 @@
 """Práctica aislada: mismo reconocedor y autorización, sin métricas de partida."""
 import pygame
 from . import settings as cfg
+from . import palette as pal
+from .art import frame
 from .spells import authorize_spell
 from .enemies import Ghost
 
@@ -103,12 +105,9 @@ class Tutorial:
 
     def draw(self):
         g = self.game; s = g.screen; m = g.menus
-        overlay = pygame.Surface(s.get_size(), pygame.SRCALPHA)
-        overlay.fill((8, 8, 23, 125)); s.blit(overlay, (0, 0))
         panel = pygame.Rect(165, 45, 630, 550)
-        pygame.draw.rect(s, (20,20,40), panel, border_radius=8)
-        pygame.draw.rect(s, cfg.BORDER, panel, 2, border_radius=8)
-        m.text('TUTORIAL', 82, m.title)
+        frame(s,panel,pal.LAVENDER,pal.BLACK)
+        m.text('TUTORIAL', 82, m.button_font)
         p = self.progress; expected = p.expected
         m.text(f'RUNAS  {min(p.index+1,4)}/4' if p.index < 4 else ('COMBATE DE PRÁCTICA' if expected else 'PRÁCTICA COMPLETADA'), 125, color=cfg.GRAY)
         if p.index < 4:
@@ -129,8 +128,8 @@ class Tutorial:
                 if i == 0: pygame.draw.line(s,cfg.CREAM,(x,151+icon.get_height()),(x+icon.get_width(),151+icon.get_height()),2)
                 x += icon.get_width()+6
             if expected: m.text('Dibuja el primer símbolo pendiente.', 258, color=cfg.GRAY)
-        pygame.draw.rect(s, (12,12,28), self.area, border_radius=5)
-        pygame.draw.rect(s, cfg.BORDER, self.area, 1, border_radius=5)
+        pygame.draw.rect(s, pal.DARK_BLUE, self.area, border_radius=0)
+        pygame.draw.rect(s, cfg.BORDER, self.area, 1, border_radius=0)
         old_clip=s.get_clip(); s.set_clip(self.area)
         if self.drawing:
             g.draw_trace(self.points,cfg.WHITE)
@@ -147,6 +146,6 @@ class Tutorial:
         m.text(self.message, 517, g.small_font, cfg.CREAM)
         for rect,label in ((self.back,'VOLVER'),(self.next,'JUGAR' if expected is None else 'REINICIAR TUTORIAL')):
             hover=rect.collidepoint(pygame.mouse.get_pos())
-            pygame.draw.rect(s,(75,62,87) if hover else (32,32,57),rect,border_radius=4)
-            pygame.draw.rect(s,cfg.CREAM if hover else cfg.BORDER,rect,1,border_radius=4)
+            pygame.draw.rect(s,pal.DARK_PURPLE if hover else pal.DARK_BLUE,rect,border_radius=0)
+            pygame.draw.rect(s,cfg.CREAM if hover else cfg.BORDER,rect,1,border_radius=0)
             m.text(label,rect.centery,m.button_font,x=rect.centerx)

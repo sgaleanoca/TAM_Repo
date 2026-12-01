@@ -1,6 +1,7 @@
 """Reserva arcana compartida; lógica independiente de Pygame."""
 import math
 from . import settings as cfg
+from . import palette as pal
 
 class ArcaneCore:
     def __init__(self):
@@ -50,33 +51,33 @@ def draw_arcane_core(screen, sprite, glow, core, lives, now, defeat_age=0):
             for i in range(12):
                 a = i*math.tau/12
                 r = 15+defeat_age*65
-                color = tuple(round(v*max(0,1-defeat_age/1.2)) for v in (255,205,105))
+                color = pal.YELLOW if defeat_age < .4 else pal.ORANGE if defeat_age < .8 else pal.BROWN
                 pygame.draw.rect(screen, color, (round(x+r*math.cos(a)),round(y+r*math.sin(a)+35*defeat_age**2),5,5))
         return
     damage_age = now-core.damage_at
     if damage_age < .35:
         x += round(4*math.sin(damage_age*90)*(1-damage_age/.35))
-    brightness = .38+.62*lives/cfg.INITIAL_LIVES
-    if lives == 1:
-        brightness *= .9+.1*math.sin(now*5)
-    light = glow.copy()
-    light.set_alpha(round(255*brightness))
-    screen.blit(light, light.get_rect(center=(x,y+cfg.CORE_GLOW_OFFSET)))
     crystal = sprite.copy()
-    crystal.fill((round(255*brightness),)*3+(255,), special_flags=pygame.BLEND_RGBA_MULT)
+    # Discrete brightness levels, preserving exact palette values.
+    if lives <= 2:
+        for py in range(crystal.get_height()):
+            for px in range(crystal.get_width()):
+                c=crystal.get_at((px,py))
+                if c.a and tuple(c)[:3] in (pal.WHITE,pal.PEACH,pal.YELLOW):
+                    crystal.set_at((px,py),(*pal.ORANGE,255))
     # Grietas dentro de las facetas del sprite original, en coordenadas 20x30.
     cracks = [[(5,9),(9,13),(7,17),(11,21)],[(15,9),(11,13),(14,17),(11,21)],[(10,3),(9,8),(11,13)],[(11,21),(9,24),(10,27)]]
     for crack in cracks[:cfg.INITIAL_LIVES-lives]:
-        pygame.draw.lines(crystal,(64,40,37),False,[(a*cfg.CORE_SCALE,b*cfg.CORE_SCALE) for a,b in crack],2)
+        pygame.draw.lines(crystal,pal.BLACK,False,[(a*cfg.CORE_SCALE,b*cfg.CORE_SCALE) for a,b in crack],2)
     if now-core.charge_at < .25:
-        crystal.fill((25,18,6,0),special_flags=pygame.BLEND_RGBA_ADD)
+        pygame.draw.rect(screen,pal.YELLOW,(x-3,y-55,6,6))
     screen.blit(crystal,crystal.get_rect(center=(x,y)))
     # Anillo delgado: energía, no salud. El cuerpo conserva su silueta original.
     radius = max(sprite.get_size())//2+5
     rect = pygame.Rect(x-radius,y-radius,2*radius,2*radius)
-    pygame.draw.circle(screen,(83,73,65),(x,y),radius,2)
+    pygame.draw.circle(screen,pal.DARK_GRAY,(x,y),radius,2)
     if core.energy:
-        color = (255,235,155) if core.ready else (219,175,85)
+        color = pal.YELLOW if core.ready else pal.ORANGE
         if core.ready:
             pygame.draw.circle(screen,color,(x,y),radius,3)
         else:
@@ -84,13 +85,10 @@ def draw_arcane_core(screen, sprite, glow, core, lives, now, defeat_age=0):
     if core.ready:
         for i in range(6):
             a=now*.8+i*math.tau/6
-            pygame.draw.rect(screen,(255,224,139),(round(x+(radius+7)*math.cos(a)),round(y+(radius+7)*math.sin(a)),3,3))
+            pygame.draw.rect(screen,pal.YELLOW,(round(x+(radius+7)*math.cos(a)),round(y+(radius+7)*math.sin(a)),3,3))
     # Ondas detrás de enemigos y trazos; sin modificar sus colisiones.
-    for event_at,duration,color,origin in [(core.shield_at,.6,(125,200,255),(cfg.PLAYER_X,cfg.PLAYER_Y)),(core.pulse_at,.8,(255,211,115),(x,y))]:
+    for event_at,duration,color,origin in [(core.shield_at,.6,pal.BLUE,(cfg.PLAYER_X,cfg.PLAYER_Y)),(core.pulse_at,.8,pal.YELLOW,(x,y))]:
         age=now-event_at
         if 0 <= age < duration:
-            overlay=pygame.Surface(screen.get_size(),pygame.SRCALPHA)
-            alpha=round(180*(1-age/duration))
             r=round(55+age/duration*(20 if duration==.6 else 490))
-            pygame.draw.circle(overlay,(*color,alpha),origin,r,3)
-            screen.blit(overlay,(0,0))
+            pygame.draw.circle(screen,color,origin,r,3)

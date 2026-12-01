@@ -1,4 +1,5 @@
 import pygame
+from . import palette as pal
 
 from src.model import CLASS_NAMES
 
@@ -29,6 +30,19 @@ class AssetManager:
         image = pygame.image.load(
             str(path)
         ).convert_alpha()
+
+        # Quantize only the in-memory display asset, never the source PNG.
+        cache = {}
+        for y in range(image.get_height()):
+            for x in range(image.get_width()):
+                c = image.get_at((x,y))
+                if c.a < 128:
+                    image.set_at((x,y),(0,0,0,0))
+                else:
+                    rgb = (c.r,c.g,c.b)
+                    if rgb not in cache:
+                        cache[rgb] = pal.nearest_color(rgb)
+                    image.set_at((x,y),(*cache[rgb],255))
 
         if scale != 1:
 

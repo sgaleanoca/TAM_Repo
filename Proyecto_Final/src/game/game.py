@@ -5,6 +5,7 @@ import random
 import pygame
 
 from . import settings as cfg
+from . import palette as pal
 from .assets import AssetManager
 from .recognition import GameRecognition
 from .spells import authorize_spell
@@ -15,6 +16,7 @@ from .metrics import MatchMetrics
 from .core import ArcaneCore, draw_arcane_core
 from .menus import Menus
 from .tutorial import Tutorial
+from .art import PixelFont, scenery, flames, frame
 
 
 class Game:
@@ -70,18 +72,14 @@ class Game:
         self.scene = "menu"
 
         # Tipografia
-        self.font = pygame.font.SysFont(
-            "monospace", 22, bold=True
-        )
+        self.font = PixelFont(22, bold=True)
 
-        self.small_font = pygame.font.SysFont(
-            "monospace", 14
-        )
+        self.small_font = PixelFont(16)
 
-        self.assistant_font = pygame.font.SysFont(
-            "monospace", 17
-        )
+        self.assistant_font = PixelFont(18)
 
+        self.play_background = scenery(False)
+        self.menu_background = scenery(True)
         self.menus = Menus(self)
         self.tutorial = None
 
@@ -303,8 +301,7 @@ class Game:
         factor = max(2, min(7, round(extent / max(sprite.get_size()))))
         sprite = pygame.transform.scale(sprite, (sprite.get_width() * factor,
                                                  sprite.get_height() * factor))
-        if elapsed > 0.30:
-            sprite.set_alpha(round(255 * (0.45 - elapsed) / 0.15))
+        # Binary visibility avoids off-palette alpha blending.
         self.screen.blit(sprite, sprite.get_rect(center=center))
 
     def draw_trace(self, points, color):
@@ -318,164 +315,9 @@ class Game:
     # ==============================================
 
     def draw_background(self):
-
-        self.screen.fill(cfg.BACKGROUND)
-
-        wall_rect = pygame.Rect(
-            cfg.PLAY_LEFT,
-            cfg.PLAY_TOP,
-            cfg.PLAY_WIDTH,
-            cfg.FLOOR_Y - cfg.PLAY_TOP
-        )
-
-        pygame.draw.rect(
-            self.screen,
-            cfg.WALL,
-            wall_rect
-        )
-
-        # Columnas y ventanas
-        columns = 10
-
-        for i in range(columns):
-
-            x0 = (
-                cfg.PLAY_LEFT
-                + i * cfg.PLAY_WIDTH // columns
-            )
-
-            x1 = (
-                cfg.PLAY_LEFT
-                + (i + 1) * cfg.PLAY_WIDTH // columns
-            )
-
-            column_width = x1 - x0
-
-            pygame.draw.line(
-                self.screen,
-                cfg.WALL_LINE,
-                (x0, cfg.PLAY_TOP),
-                (x0, cfg.FLOOR_Y)
-            )
-
-            window_width = int(column_width * 0.48)
-
-            window_height = int(cfg.HEIGHT * 0.17)
-
-            window_x = (
-                x0
-                + (column_width - window_width) // 2
-            )
-
-            window_y = (
-                cfg.PLAY_TOP
-                + int(cfg.HEIGHT * 0.06)
-            )
-
-            pygame.draw.rect(
-                self.screen,
-                cfg.WALL_DARK,
-                (
-                    window_x,
-                    window_y,
-                    window_width,
-                    window_height
-                )
-            )
-
-            # Parte superior de la ventana
-            pygame.draw.rect(
-                self.screen,
-                cfg.WALL_DARK,
-                (
-                    window_x + window_width // 2 - 4,
-                    window_y - 18,
-                    8,
-                    18
-                )
-            )
-
-            # Division horizontal
-            pygame.draw.rect(
-                self.screen,
-                cfg.FLOOR,
-                (
-                    window_x,
-                    window_y + window_height // 2,
-                    window_width,
-                    3
-                )
-            )
-
-        self.draw_floor()
-
-    # ==============================================
-    # 3. SUELO
-    # ==============================================
-
-    def draw_floor(self):
-
-        bottom = cfg.HEIGHT - cfg.MARGIN
-
-        floor_height = bottom - cfg.FLOOR_Y
-
-        floor_rect = pygame.Rect(
-            cfg.MARGIN,
-            cfg.FLOOR_Y,
-            cfg.PLAY_WIDTH,
-            floor_height
-        )
-
-        pygame.draw.rect(
-            self.screen,
-            cfg.FLOOR,
-            floor_rect
-        )
-
-        tile_width = 120
-        tile_height = 22
-
-        previous_clip = self.screen.get_clip()
-
-        self.screen.set_clip(floor_rect)
-
-        for row, y in enumerate(
-            range(
-                cfg.FLOOR_Y,
-                bottom,
-                tile_height
-            )
-        ):
-
-            pygame.draw.line(
-                self.screen,
-                cfg.FLOOR_LINE,
-                (cfg.MARGIN, y),
-                (cfg.WIDTH - cfg.MARGIN, y),
-                2
-            )
-
-            offset = (
-                tile_width // 2
-                if row % 2
-                else 0
-            )
-
-            for x in range(
-                cfg.MARGIN - offset,
-                cfg.WIDTH,
-                tile_width
-            ):
-
-                pygame.draw.line(
-                    self.screen,
-                    cfg.FLOOR_LINE,
-                    (x, y),
-                    (x, y + tile_height),
-                    2
-                )
-
-        self.screen.set_clip(previous_clip)
+        menu = self.scene != "play"
+        self.screen.blit(self.menu_background if menu else self.play_background, (0, 0))
+        flames(self.screen, menu, pygame.time.get_ticks()/1000 if menu else self.visual_time)
 
     # ==============================================
     # 4. PERSONAJE
@@ -486,13 +328,13 @@ class Game:
         """Cristal facetado en una superficie pixel art de 20 x 30."""
         image = pygame.Surface((20, 30), pygame.SRCALPHA)
         shape = [(10, 0), (19, 9), (17, 20), (10, 29), (3, 20), (1, 9)]
-        pygame.draw.polygon(image, (117, 72, 44), shape)
-        pygame.draw.polygon(image, (255, 220, 142), [(10, 2), (3, 10), (10, 13), (14, 9)])
-        pygame.draw.polygon(image, (241, 169, 70), [(10, 2), (17, 10), (14, 9)])
-        pygame.draw.polygon(image, (255, 193, 92), [(3, 10), (10, 13), (10, 26), (5, 19)])
-        pygame.draw.polygon(image, (177, 105, 49), [(10, 13), (17, 10), (15, 19), (10, 26)])
-        pygame.draw.polygon(image, (255, 243, 196), [(10, 2), (8, 10), (10, 13), (12, 9)])
-        pygame.draw.line(image, (255, 228, 158), (10, 13), (10, 25))
+        pygame.draw.polygon(image, pal.BROWN, shape)
+        pygame.draw.polygon(image, pal.PEACH, [(10, 2), (3, 10), (10, 13), (14, 9)])
+        pygame.draw.polygon(image, pal.ORANGE, [(10, 2), (17, 10), (14, 9)])
+        pygame.draw.polygon(image, pal.YELLOW, [(3, 10), (10, 13), (10, 26), (5, 19)])
+        pygame.draw.polygon(image, pal.BROWN, [(10, 13), (17, 10), (15, 19), (10, 26)])
+        pygame.draw.polygon(image, pal.WHITE, [(10, 2), (8, 10), (10, 13), (12, 9)])
+        pygame.draw.line(image, pal.PEACH, (10, 13), (10, 25))
         return pygame.transform.scale(image, (20 * cfg.CORE_SCALE, 30 * cfg.CORE_SCALE))
 
     @staticmethod
@@ -500,9 +342,7 @@ class Game:
         """Resplandor suave, calculado una vez y reutilizado por fotograma."""
         radius = cfg.CORE_GLOW_RADIUS
         glow = pygame.Surface((2 * radius + 1, 2 * radius + 1), pygame.SRCALPHA)
-        for r in range(radius, 0, -1):
-            alpha = round(85 * (1 - r / radius) ** 2)
-            pygame.draw.circle(glow, (*cfg.CORE_GLOW_COLOR, alpha), (radius, radius), r)
+        # Kept for API compatibility; no translucent glow.
         return glow
 
     def draw_core(self):
@@ -549,7 +389,7 @@ class Game:
 
         pygame.draw.ellipse(
             self.screen,
-            cfg.WALL_LINE,
+            pal.BLACK,
             shadow
         )
 
@@ -581,7 +421,7 @@ class Game:
 
         music = ("ON" if self.audio.music_enabled else "OFF") if self.audio.music_available else "N/D"
         sfx = ("ON" if self.audio.enabled else "OFF") if self.audio.sounds else "N/D"
-        audio_text = self.small_font.render(f"[M] SFX: {sfx}   [N] MUSICA: {music}", True, cfg.GRAY)
+        audio_text = self.small_font.render(f"[M] SFX: {sfx}   [N] MUSICA: {music}", False, cfg.GRAY)
         self.screen.blit(audio_text, audio_text.get_rect(center=(cfg.WIDTH // 2, cfg.HUD_HEIGHT // 2)))
 
         full = self.assets.hud["heart_full"]
@@ -607,7 +447,7 @@ class Game:
 
         score_text = self.font.render(
             f"SCORE {self.score:04d}",
-            True,
+            False,
             cfg.CREAM
         )
 
@@ -625,7 +465,7 @@ class Game:
 
         level_text = self.small_font.render(
             f"NIVEL {self.level:02d}",
-            True,
+            False,
             cfg.GRAY
         )
 
@@ -661,7 +501,7 @@ class Game:
             self.screen,
             cfg.PANEL,
             rect,
-            border_radius=4
+            border_radius=0
         )
 
         pygame.draw.rect(
@@ -669,13 +509,13 @@ class Game:
             cfg.BORDER,
             rect,
             width=1,
-            border_radius=4
+            border_radius=0
         )
 
         # Mensaje provisional
         text = self.assistant_font.render(
             self.advice.message,
-            True,
+            False,
             cfg.CREAM
         )
 
@@ -698,13 +538,13 @@ class Game:
 
         left = self.small_font.render(
             f"[A] ASISTENCIA: {state}",
-            True,
+            False,
             cfg.GRAY
         )
 
         right = self.small_font.render(
             "[ESC] PAUSA",
-            True,
+            False,
             cfg.GRAY
         )
 
@@ -770,7 +610,7 @@ class Game:
                 radius = round(max(rect.width, rect.height) * (0.5 + 0.28*t))
                 pygame.draw.circle(self.screen, color, rect.center, radius, max(1, round(3*(1-t))))
                 if ghost.hit_count > 1:
-                    label = self.small_font.render(f"x{ghost.hit_count}", True, color)
+                    label = self.small_font.render(f"x{ghost.hit_count}", False, color)
                     self.screen.blit(label, label.get_rect(midtop=(rect.centerx, rect.bottom + 3)))
             if ghost.state == 'active' and ghost.runes and rect.right > 0 and rect.left < cfg.WIDTH:
                 if self.assistance and self.advice.rune == ghost.runes[0] and 0 <= ghost.position[0] < cfg.WIDTH and cfg.PLAY_TOP <= ghost.position[1] < cfg.HEIGHT:
@@ -781,8 +621,8 @@ class Game:
                 height = max(icon.get_height() for icon in icons)
                 y = max(cfg.PLAY_TOP + 6, rect.top - height - 6)
                 panel = pygame.Rect(x-4, y-3, total+8, height+7)
-                pygame.draw.rect(self.screen, cfg.PANEL, panel, border_radius=3)
-                pygame.draw.rect(self.screen, cfg.BORDER, panel, 1, border_radius=3)
+                pygame.draw.rect(self.screen, cfg.PANEL, panel, border_radius=0)
+                pygame.draw.rect(self.screen, cfg.BORDER, panel, 1, border_radius=0)
                 for i, icon in enumerate(icons):
                     self.screen.blit(icon, (x, y))
                     if i == 0 and self.assistance:
@@ -799,10 +639,10 @@ class Game:
         if not self.lives or not 0 <= age < duration:
             return
         alpha = round(255 * min(1.0, (duration - age) / 0.35))
-        text = self.assistant_font.render("DAÑO BLOQUEADO", True, (165, 222, 255))
-        shadow = self.assistant_font.render("DAÑO BLOQUEADO", True, (18, 18, 35))
-        text.set_alpha(alpha)
-        shadow.set_alpha(alpha)
+        text = self.assistant_font.render("DAÑO BLOQUEADO", False, pal.BLUE)
+        shadow = self.assistant_font.render("DAÑO BLOQUEADO", False, pal.BLACK)
+        if alpha < 80:
+            return
         rect = text.get_rect(center=(cfg.PLAYER_X, cfg.FLOOR_Y + 32 - round(8 * age / duration)))
         self.screen.blit(shadow, rect.move(1, 2))
         self.screen.blit(text, rect)
@@ -834,7 +674,7 @@ class Game:
         self.draw_assistant()
         self.draw_controls()
         if self.lives > 0:
-            hint = self.small_font.render("[ESPACIO] PULSO" + (" LISTO" if self.core.ready else ""), True,
+            hint = self.small_font.render("[ESPACIO] PULSO" + (" LISTO" if self.core.ready else ""), False,
                                           cfg.CREAM if self.core.ready else cfg.GRAY)
             self.screen.blit(hint, hint.get_rect(midbottom=(cfg.WIDTH//2, cfg.CONTROLS_Y)))
 

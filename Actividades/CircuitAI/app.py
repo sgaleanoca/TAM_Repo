@@ -1,3 +1,4 @@
+import traceback
 import streamlit as st
 
 from modelo import responder
@@ -81,7 +82,7 @@ with tab_circuitos:
 
             st.divider()
 
-            st.caption("Filtro temático activo")
+            st.caption("Harness temático de entrada y salida")
             st.caption("Procesamiento local")
 
             st.divider()
@@ -141,7 +142,7 @@ with tab_circuitos:
                             respuesta = responder(pregunta)
 
                         except Exception as error:
-                            print(error)
+                            traceback.print_exc()
                             respuesta = (
                                 "Error al comunicarse "
                                 "con el modelo local."
@@ -160,6 +161,16 @@ with tab_circuitos:
 # ==========================================
 
 with tab_documentos:
+
+    from rag import (
+        cargar_pdf_con_estado,
+        configurar_diagnostico,
+        responder_documento_detallado,
+    )
+
+    st.session_state.setdefault("doc_desde_cache", None)
+    st.session_state.setdefault("doc_id", None)
+    st.session_state.setdefault("doc_debug", False)
 
     panel_doc, chat_doc = st.columns([1, 3])
 
@@ -199,12 +210,12 @@ with tab_documentos:
 
             if procesar:
 
-                with st.spinner("Procesando documento..."):
+                with st.status("Procesando documento PDF...", expanded=True) as estado_proc:
 
                     try:
-
-                        chroma_db, fragmentos = (
-                            cargar_pdf_con_descripcion(
+                        st.write("Verificando caché vectorial SHA-256 y extrayendo texto...")
+                        chroma_db, fragmentos, desde_cache, doc_id = (
+                            cargar_pdf_con_estado(
                                 archivo,
                                 descripcion
                             )
@@ -212,25 +223,47 @@ with tab_documentos:
 
                         herramienta = crear_herramienta(
                             chroma_db,
-                            descripcion
+                            descripcion,
+                            doc_id=doc_id,
+                            nombre_archivo=archivo.name,
                         )
 
                         st.session_state.chroma_db = chroma_db
                         st.session_state.tool_rag = herramienta
-
                         st.session_state.nombre_pdf = archivo.name
-
                         st.session_state.descripcion_pdf = descripcion
-
                         st.session_state.fragmentos = fragmentos
-
+                        st.session_state.doc_desde_cache = desde_cache
+                        st.session_state.doc_id = doc_id
                         st.session_state.chat_documentos = []
 
-                        st.success("Documento procesado.")
+                        origen_idx = (
+                            "Caché persistente reutilizada"
+                            if desde_cache
+                            else "Indexación nueva generada"
+                        )
+                        st.write(f"Estado: {origen_idx} ({fragmentos} fragmentos).")
+                        estado_proc.update(
+                            label=f"Documento listo ({origen_idx}).",
+                            state="complete",
+                        )
+
+                    except ConnectionError as error:
+                        traceback.print_exc()
+                        estado_proc.update(label="Error de conexión con Ollama.", state="error")
+                        st.error(
+                            "Error técnico: no fue posible generar embeddings con Ollama. "
+                            f"Detalle: {error}"
+                        )
+
+                    except ValueError as error:
+                        estado_proc.update(label="No se pudo procesar el PDF.", state="error")
+                        st.warning(str(error))
 
                     except Exception as error:
-
-                        st.error(f"Error: {error}")
+                        traceback.print_exc()
+                        estado_proc.update(label="Error al procesar el PDF.", state="error")
+                        st.error(f"Error técnico al procesar el documento: {error}")
 
             st.divider()
 
@@ -249,6 +282,14 @@ with tab_documentos:
                     f"{st.session_state.fragmentos}"
                 )
 
+                if st.session_state.doc_desde_cache is not None:
+                    etiqueta_cache = (
+                        "Índice: reutilizado desde caché"
+                        if st.session_state.doc_desde_cache
+                        else "Índice: indexación nueva"
+                    )
+                    st.caption(etiqueta_cache)
+
                 if st.button(
                     "Retirar documento",
                     width="stretch"
@@ -259,6 +300,8 @@ with tab_documentos:
                     st.session_state.nombre_pdf = None
                     st.session_state.descripcion_pdf = None
                     st.session_state.fragmentos = 0
+                    st.session_state.doc_desde_cache = None
+                    st.session_state.doc_id = None
                     st.session_state.chat_documentos = []
                     st.session_state.carga_pdf_version += 1
 
@@ -270,8 +313,16 @@ with tab_documentos:
 
             st.write("Embeddings: Nomic")
             st.write("Base vectorial: ChromaDB")
-            st.write("Recuperación semántica y contextual")
+            st.write("Harness documental y citas verificadas")
             st.caption("Base vectorial persistente")
+
+            doc_debug = st.checkbox(
+                "Diagnóstico técnico documental",
+                value=st.session_state.doc_debug,
+                key="chk_doc_debug",
+            )
+            st.session_state.doc_debug = doc_debug
+            configurar_diagnostico(doc_debug)
 
             st.divider()
 
@@ -289,7 +340,7 @@ with tab_documentos:
 
         st.caption(
             "Realiza preguntas sobre el contenido "
-            "de un documento PDF."
+            "del documento PDF activo."
         )
 
         historial_doc = st.container(height=450)
@@ -307,18 +358,27 @@ with tab_documentos:
 
                 with st.chat_message(mensaje["role"]):
 
-                    st.markdown(
-                        formatear_respuesta(mensaje["content"])
-                        if mensaje["role"] == "assistant"
-                        else mensaje["content"]
-                    )
+                    categoria_msg = mensaje.get("categoria", "ok")
+                    if mensaje["role"] == "assistant" and categoria_msg.startswith("error_"):
+                        st.error(mensaje["content"])
+                    elif mensaje["role"] == "assistant":
+                        st.markdown(mensaje["content"])
+                    else:
+                        st.markdown(mensaje["content"])
 
                     if mensaje.get("fuentes"):
+                        paginas_msg = mensaje.get("paginas", [])
+                        titulo_exp = (
+                            f"Evidencia textual verificada (Págs. {', '.join(map(str, paginas_msg))})"
+                            if paginas_msg
+                            else "Evidencia textual verificada"
+                        )
+                        with st.expander(titulo_exp):
+                            st.text(mensaje["fuentes"])
 
-                        with st.expander(
-                            "Información recuperada"
-                        ):
-                            st.write(mensaje["fuentes"])
+                    if st.session_state.doc_debug and mensaje.get("diagnostico"):
+                        with st.expander("Diagnóstico técnico"):
+                            st.json(mensaje["diagnostico"])
 
         pregunta_doc = st.chat_input(
             "Pregunta sobre el documento...",
@@ -341,41 +401,64 @@ with tab_documentos:
                 with st.chat_message("assistant"):
 
                     fuentes = ""
+                    paginas_verificadas = []
+                    categoria_res = "ok"
+                    diagnostico_res = {}
 
                     with st.spinner(
-                        "Recuperando información y "
-                        "generando respuesta..."
+                        "Recuperando evidencia y verificando respuesta..."
                     ):
 
                         try:
 
-                            respuesta_doc, fuentes = (
-                                responder_documento(
-                                    pregunta_doc,
-                                    st.session_state.tool_rag
-                                )
+                            resultado_doc = responder_documento_detallado(
+                                pregunta_doc,
+                                st.session_state.tool_rag,
                             )
+                            respuesta_doc = resultado_doc.respuesta
+                            fuentes = resultado_doc.fuentes
+                            paginas_verificadas = sorted(
+                                {c.pagina for c in resultado_doc.citas}
+                            )
+                            categoria_res = resultado_doc.categoria
+                            diagnostico_res = resultado_doc.diagnostico
 
                         except Exception as error:
 
-                            print(error)
-
+                            traceback.print_exc()
+                            categoria_res = "error_interno"
                             respuesta_doc = (
-                                "Error al consultar el documento."
+                                "Error técnico interno al consultar el documento."
                             )
+                            diagnostico_res = {
+                                "error": str(error),
+                                "traceback": traceback.format_exc(),
+                            }
 
-                    st.markdown(formatear_respuesta(respuesta_doc))
+                    if categoria_res.startswith("error_"):
+                        st.error(respuesta_doc)
+                    else:
+                        st.markdown(respuesta_doc)
 
                     if fuentes:
+                        titulo_exp = (
+                            f"Evidencia textual verificada (Págs. {', '.join(map(str, paginas_verificadas))})"
+                            if paginas_verificadas
+                            else "Evidencia textual verificada"
+                        )
+                        with st.expander(titulo_exp):
+                            st.text(fuentes)
 
-                        with st.expander(
-                            "Información recuperada"
-                        ):
-                            st.write(fuentes)
+                    if st.session_state.doc_debug and diagnostico_res:
+                        with st.expander("Diagnóstico técnico"):
+                            st.json(diagnostico_res)
 
             st.session_state.chat_documentos.append({
                 "role": "assistant",
                 "content": respuesta_doc,
-                "fuentes": fuentes
+                "fuentes": fuentes,
+                "paginas": paginas_verificadas,
+                "categoria": categoria_res,
+                "diagnostico": diagnostico_res,
             })
 

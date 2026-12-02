@@ -390,3 +390,18 @@ no como una fuente infalible de información técnica o normativa.
 
 CircuitAI 2.0 — Chatbot especializado y recuperación documental local.
 
+
+## Actualización 2.1 experimental: skills y harness
+
+Esta sección sustituye las descripciones anteriores de generación, parámetros y validación cuando exista discrepancia. Se conservan los modelos, interfaz, caché e indexación. Las skills se cargan desde `skills/`; `harness/` controla etiquetas y citas. Qwen clasifica la entrada y valida la salida general. Llama selecciona hasta cuatro citas literales en JSON; Python verifica el ID, texto y página contra los fragmentos recuperados, y Qwen evalúa su pertinencia. No se genera prosa documental libre. La descripción del PDF no constituye evidencia. El contexto recuperado se limita a 4200 caracteres y la pregunta a 1500. Temperatura de generación 0, contexto general 4096 y documental 8192, máximo documental 1024 tokens. La validación semántica sigue siendo probabilística y puede aceptar evidencia irrelevante o rechazar preguntas válidas. Las citas pueden ser incompletas; no se garantiza cobertura del PDF ni exactitud normativa. Los PDF escaneados sin texto no se admiten.
+
+Recrear modelos desde la carpeta CircuitAI:
+
+```bash
+ollama create circuitai -f Modelfile
+ollama create llama-documental -f Modelfile.documental
+python -m unittest discover -s tests -v
+python -m streamlit run app.py
+```
+
+Las nueve pruebas unitarias usan datos simulados y no requieren Ollama. No constituyen evaluación de los modelos reales. Las pruebas funcionales descritas anteriormente corresponden a la versión 2.0.
